@@ -55,6 +55,13 @@ npm run tauri build  # 打包 MSI / NSIS 安装包
 
 所有标注数据只存在于内存中，按需求 **不做工程保存**：关闭或换图前若未导出会提示，导出成功后状态栏的未导出圆点熄灭。
 
+## 疑难排解
+
+- 首次 `npm run tauri dev` 会编译 Rust 依赖，需要可访问 crates.io 的网络与 MSVC 工具链。
+- 在远程桌面或受限环境下，若 WebView2 启动报“拒绝访问”/白屏，可尝试禁用 GPU：
+  `set WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--disable-gpu --no-sandbox`
+- 图片超过 40MP 会自动等比缩小；2x 导出单边超过 16384px 时会提示改用 1x。
+
 ## 目录
 
 ```
