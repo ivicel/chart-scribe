@@ -1,0 +1,460 @@
+import { create } from 'zustand';
+import { makeMarker } from '../core/factories';
+import { newId } from '../core/factories';
+import { translateShape } from '../core/shapes';
+import type {
+  FibAnchor,
+  ImageDoc,
+  Point,
+  Shape,
+  ShapeStyle,
+  StyleDefaults,
+  ToolId,
+  Viewport,
+} from '../core/types';
+import { fitViewport, zoomAt as zoomViewportAt, zoomTo as zoomViewportTo } from '../core/viewport';
+import { loadDefaults, saveDefaults } from './defaults';
+
+export interface Snapshot {
+  shapes: Shape[];
+  markerSeq: number;
+}
+
+export type ToastKind = 'info' | 'success' | 'error';
+
+export interface Toast {
+  id: number;
+  kind: ToastKind;
+  text: string;
+}
+
+export interface Size {
+  w: number;
+  h: number;
+}
+
+interface EditorState {
+  image: ImageDoc | null;
+  shapes: Shape[];
+  selection: string[];
+  tool: ToolId;
+  style: StyleDefaults;
+  viewport: Viewport;
+  viewSize: Size;
+  cursor: Point | null;
+  markerSeq: number;
+  dirty: boolean;
+  exportScale: 1 | 2;
+  past: Snapshot[];
+  future: Snapshot[];
+  toasts: Toast[];
+
+  setImage: (image: ImageDoc) => void;
+  setTool: (tool: ToolId) => void;
+  setViewSize: (size: Size) => void;
+  setViewport: (viewport: Viewport) => void;
+  fit: () => void;
+  zoomAt: (factor: number, screenPoint: Point) => void;
+  zoomTo: (scale: number) => void;
+  setCursor: (cursor: Point | null) => void;
+  setExportScale: (scale: 1 | 2) => void;
+
+  select: (ids: string[]) => void;
+  toggleSelect: (id: string) => void;
+  selectAll: () => void;
+  clearSelection: () => void;
+
+  addShape: (shape: Shape) => void;
+  addMarker: (at: Point) => void;
+  setShapes: (shapes: Shape[]) => void;
+  deleteSelection: () => void;
+  duplicateSelection: () => void;
+  nudge: (dx: number, dy: number) => void;
+  reorder: (direction: 'up' | 'down') => void;
+  renumberMarkers: () => void;
+
+  setStyle: (patch: Partial<ShapeStyle>) => void;
+  setLabel: (label: string) => void;
+  setMarkerNote: (note: string) => void;
+  setRatios: (ratios: number[]) => void;
+  setFibAnchor: (anchor: FibAnchor) => void;
+  setLineFlag: (flag: 'arrow' | 'extendLeft' | 'extendRight', value: boolean) => void;
+
+  pushHistory: (before: Snapshot) => void;
+  undo: () => void;
+  redo: () => void;
+  markClean: () => void;
+
+  toast: (text: string, kind?: ToastKind) => void;
+  dismissToast: (id: number) => void;
+}
+
+function snapshotOf(state: { shapes: Shape[]; markerSeq: number }): Snapshot {
+  return { shapes: state.shapes, markerSeq: state.markerSeq };
+}
+
+function withStyle(shape: Shape, patch: Partial<ShapeStyle>): Shape {
+  return { ...shape, style: { ...shape.style, ...patch } } as Shape;
+}
+
+let toastSeq = 0;
+
+export const useEditor = create<EditorState>((set, get) => {
+  let coalesced: Snapshot | null = null;
+  let coalesceTimer: ReturnType<typeof setTimeout> | null = null;
+
+  const push = (before: Snapshot) => {
+    set((state) => ({
+      past: [...state.past, before].slice(-100),
+      future: [],
+    }));
+  };
+
+  const beginCoalesced = (before: Snapshot) => {
+    if (!coalesced) coalesced = before;
+    if (coalesceTimer) clearTimeout(coalesceTimer);
+    coalesceTimer = setTimeout(() => {
+      const pending = coalesced;
+      coalesced = null;
+      coalesceTimer = null;
+      if (pending) push(pending);
+    }, 450);
+  };
+
+  const flushCoalesced = () => {
+    if (coalesceTimer) {
+      clearTimeout(coalesceTimer);
+      coalesceTimer = null;
+    }
+    const pending = coalesced;
+    coalesced = null;
+    if (pending) push(pending);
+  };
+
+  const commit = (before: Snapshot, partial: Partial<EditorState>) => {
+    push(before);
+    set({ ...partial, dirty: true });
+  };
+
+  return {
+    image: null,
+    shapes: [],
+    selection: [],
+    tool: 'select',
+    style: loadDefaults(),
+    viewport: { scale: 1, x: 0, y: 0 },
+    viewSize: { w: 0, h: 0 },
+    cursor: null,
+    markerSeq: 0,
+    dirty: false,
+    exportScale: 1,
+    past: [],
+    future: [],
+    toasts: [],
+
+    setImage: (image) => {
+      const { viewSize, image: previous } = get();
+      if (previous && previous.bitmap !== image.bitmap) {
+        previous.bitmap.close();
+      }
+      set({
+        image,
+        shapes: [],
+        selection: [],
+        markerSeq: 0,
+        dirty: false,
+        past: [],
+        future: [],
+        cursor: null,
+        viewport: fitViewport(image.width, image.height, viewSize.w, viewSize.h),
+      });
+    },
+
+    setTool: (tool) => set({ tool }),
+
+    setViewSize: (size) => {
+      const previous = get().viewSize;
+      set({ viewSize: size });
+      const { image } = get();
+      if (image && (previous.w === 0 || previous.h === 0)) {
+        set({ viewport: fitViewport(image.width, image.height, size.w, size.h) });
+      }
+    },
+
+    setViewport: (viewport) => set({ viewport }),
+
+    fit: () => {
+      const { image, viewSize } = get();
+      if (!image) return;
+      set({ viewport: fitViewport(image.width, image.height, viewSize.w, viewSize.h) });
+    },
+
+    zoomAt: (factor, screenPoint) => {
+      const { viewport } = get();
+      set({ viewport: zoomViewportAt(viewport, screenPoint, factor) });
+    },
+
+    zoomTo: (scale) => {
+      const { viewport, viewSize } = get();
+      set({ viewport: zoomViewportTo(viewport, viewSize.w, viewSize.h, scale) });
+    },
+
+    setCursor: (cursor) => set({ cursor }),
+
+    setExportScale: (exportScale) => set({ exportScale }),
+
+    select: (ids) => set({ selection: ids }),
+
+    toggleSelect: (id) => {
+      const { selection } = get();
+      set({
+        selection: selection.includes(id) ? selection.filter((x) => x !== id) : [...selection, id],
+      });
+    },
+
+    selectAll: () => set({ selection: get().shapes.map((s) => s.id) }),
+
+    clearSelection: () => set({ selection: [] }),
+
+    addShape: (shape) => {
+      const state = get();
+      commit(snapshotOf(state), {
+        shapes: [...state.shapes, shape],
+        selection: [shape.id],
+      });
+    },
+
+    addMarker: (at) => {
+      const state = get();
+      const seq = state.markerSeq + 1;
+      const marker = makeMarker(at, seq, state.style);
+      commit(snapshotOf(state), {
+        shapes: [...state.shapes, marker],
+        markerSeq: seq,
+        selection: [marker.id],
+      });
+    },
+
+    setShapes: (shapes) => set({ shapes, dirty: true }),
+
+    deleteSelection: () => {
+      const state = get();
+      if (state.selection.length === 0) return;
+      const shapes = state.shapes.filter((s) => !state.selection.includes(s.id));
+      commit(snapshotOf(state), { shapes, selection: [] });
+    },
+
+    duplicateSelection: () => {
+      const state = get();
+      if (state.selection.length === 0) return;
+      const unit = state.image ? state.image.width / 1000 : 1;
+      const offset = 12 * unit;
+      let nextSeq = state.markerSeq;
+      const clones: Shape[] = [];
+      for (const shape of state.shapes) {
+        if (!state.selection.includes(shape.id)) continue;
+        const base = { ...shape, id: newId('cp') } as Shape;
+        let clone = translateShape(base, offset, offset);
+        if (clone.type === 'marker') {
+          nextSeq += 1;
+          clone = { ...clone, seq: nextSeq };
+        }
+        clones.push(clone);
+      }
+      if (clones.length === 0) return;
+      commit(snapshotOf(state), {
+        shapes: [...state.shapes, ...clones],
+        markerSeq: nextSeq,
+        selection: clones.map((s) => s.id),
+      });
+    },
+
+    nudge: (dx, dy) => {
+      const state = get();
+      if (state.selection.length === 0) return;
+      if (dx === 0 && dy === 0) return;
+      const shapes = state.shapes.map((s) =>
+        state.selection.includes(s.id) ? translateShape(s, dx, dy) : s,
+      );
+      commit(snapshotOf(state), { shapes });
+    },
+
+    reorder: (direction) => {
+      const state = get();
+      if (state.selection.length === 0) return;
+      const selected = new Set(state.selection);
+      const shapes = state.shapes.slice();
+      if (direction === 'up') {
+        for (let i = shapes.length - 2; i >= 0; i -= 1) {
+          const current = shapes[i];
+          const next = shapes[i + 1];
+          if (current && next && selected.has(current.id) && !selected.has(next.id)) {
+            shapes[i] = next;
+            shapes[i + 1] = current;
+          }
+        }
+      } else {
+        for (let i = 1; i < shapes.length; i += 1) {
+          const current = shapes[i];
+          const previous = shapes[i - 1];
+          if (current && previous && selected.has(current.id) && !selected.has(previous.id)) {
+            shapes[i] = previous;
+            shapes[i - 1] = current;
+          }
+        }
+      }
+      commit(snapshotOf(state), { shapes });
+    },
+
+    renumberMarkers: () => {
+      const state = get();
+      const markers = state.shapes.filter((s) => s.type === 'marker').sort((a, b) => a.seq - b.seq);
+      if (markers.length === 0) return;
+      const order = new Map<string, number>();
+      markers.forEach((marker, index) => order.set(marker.id, index + 1));
+      const shapes = state.shapes.map((s) =>
+        s.type === 'marker' ? { ...s, seq: order.get(s.id) ?? s.seq } : s,
+      );
+      commit(snapshotOf(state), { shapes, markerSeq: markers.length });
+    },
+
+    setStyle: (patch) => {
+      const state = get();
+      if (state.selection.length === 0) {
+        const style = { ...state.style, ...patch };
+        set({ style });
+        saveDefaults(style);
+        return;
+      }
+      beginCoalesced(snapshotOf(state));
+      set({
+        shapes: state.shapes.map((s) => (state.selection.includes(s.id) ? withStyle(s, patch) : s)),
+        dirty: true,
+      });
+    },
+
+    setLabel: (label) => {
+      const state = get();
+      if (state.selection.length === 0) return;
+      beginCoalesced(snapshotOf(state));
+      set({
+        shapes: state.shapes.map((s) =>
+          state.selection.includes(s.id) ? ({ ...s, label } as Shape) : s,
+        ),
+        dirty: true,
+      });
+    },
+
+    setMarkerNote: (note) => {
+      const state = get();
+      const ids = state.selection;
+      if (ids.length === 0) return;
+      beginCoalesced(snapshotOf(state));
+      set({
+        shapes: state.shapes.map((s) =>
+          s.type === 'marker' && ids.includes(s.id) ? { ...s, note } : s,
+        ),
+        dirty: true,
+      });
+    },
+
+    setRatios: (ratios) => {
+      const state = get();
+      const cleaned = ratios.filter((r) => Number.isFinite(r) && r !== 0);
+      if (state.selection.length === 0) {
+        const style = { ...state.style, ratios: cleaned };
+        set({ style });
+        saveDefaults(style);
+        return;
+      }
+      beginCoalesced(snapshotOf(state));
+      set({
+        shapes: state.shapes.map((s) =>
+          s.type === 'fib' && state.selection.includes(s.id) ? { ...s, ratios: [...cleaned] } : s,
+        ),
+        dirty: true,
+      });
+    },
+
+    setFibAnchor: (anchor) => {
+      const state = get();
+      if (state.selection.length === 0) {
+        const style = { ...state.style, fibAnchor: anchor };
+        set({ style });
+        saveDefaults(style);
+        return;
+      }
+      beginCoalesced(snapshotOf(state));
+      set({
+        shapes: state.shapes.map((s) =>
+          s.type === 'fib' && state.selection.includes(s.id) ? { ...s, anchor } : s,
+        ),
+        dirty: true,
+      });
+    },
+
+    setLineFlag: (flag, value) => {
+      const state = get();
+      if (state.selection.length > 0) {
+        beginCoalesced(snapshotOf(state));
+        set({
+          shapes: state.shapes.map((s) =>
+            s.type === 'line' && state.selection.includes(s.id) ? { ...s, [flag]: value } : s,
+          ),
+          dirty: true,
+        });
+        return;
+      }
+      if (flag === 'arrow') {
+        const style = { ...state.style, arrow: value };
+        set({ style });
+        saveDefaults(style);
+      }
+    },
+
+    pushHistory: (before) => push(before),
+
+    undo: () => {
+      flushCoalesced();
+      const state = get();
+      const previous = state.past[state.past.length - 1];
+      if (!previous) return;
+      set({
+        shapes: previous.shapes,
+        markerSeq: previous.markerSeq,
+        past: state.past.slice(0, -1),
+        future: [{ shapes: state.shapes, markerSeq: state.markerSeq }, ...state.future].slice(0, 100),
+        selection: [],
+        dirty: true,
+      });
+    },
+
+    redo: () => {
+      flushCoalesced();
+      const state = get();
+      const next = state.future[0];
+      if (!next) return;
+      set({
+        shapes: next.shapes,
+        markerSeq: next.markerSeq,
+        past: [...state.past, { shapes: state.shapes, markerSeq: state.markerSeq }].slice(-100),
+        future: state.future.slice(1),
+        selection: [],
+        dirty: true,
+      });
+    },
+
+    markClean: () => set({ dirty: false }),
+
+    toast: (text, kind = 'info') => {
+      toastSeq += 1;
+      const id = toastSeq;
+      set((state) => ({ toasts: [...state.toasts, { id, kind, text }] }));
+      setTimeout(() => {
+        set((state) => ({ toasts: state.toasts.filter((t) => t.id !== id) }));
+      }, 3600);
+    },
+
+    dismissToast: (id) => set((state) => ({ toasts: state.toasts.filter((t) => t.id !== id) })),
+  };
+});
