@@ -634,6 +634,10 @@ kbd {
   font-size: 10.5px;
 }
 
+.nowrap {
+  white-space: nowrap;
+}
+
 /* ---------- toasts ---------- */
 
 .toasts {
