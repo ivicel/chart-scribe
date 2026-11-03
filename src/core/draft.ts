@@ -1,6 +1,6 @@
 import { distance, dot, normalize, perp, rectFromPoints, sub } from './math';
 import { makeChannel, makeFib, makeLine, makeZone } from './factories';
-import type { ChannelShape, Draft, FibShape, Shape, ShapeEnv, StyleDefaults } from './types';
+import type { ChannelShape, Draft, Shape, ShapeEnv, StyleDefaults } from './types';
 
 function channelNormalBetween(a: { x: number; y: number }, b: { x: number; y: number }) {
   return normalize(perp(sub(b, a)));
@@ -25,12 +25,8 @@ export function draftToShape(draft: Draft, defaults: StyleDefaults, env: ShapeEn
       const width = dot(sub(draft.current, p0), channelNormalBetween(p0, p1));
       return makeChannel(p0, p1, width, defaults);
     }
-    case 'fib': {
-      const [p0, p1] = draft.points;
-      if (!p0) return null;
-      if (!p1) return makeLine(p0, draft.current, defaults, {});
-      return makeFib(p0, p1, 'custom', draft.current, defaults.ratios, defaults);
-    }
+    case 'fib':
+      return makeFib(draft.start, draft.current, defaults.ratios, defaults);
   }
 }
 
@@ -65,12 +61,9 @@ export function finalizeDraft(
       return shape;
     }
     case 'fib': {
-      const [p0, p1, p2] = draft.points;
-      if (!p0 || !p1) return null;
-      const shape: FibShape = p2
-        ? makeFib(p0, p1, 'custom', p2, defaults.ratios, defaults)
-        : makeFib(p0, p1, 'end', undefined, defaults.ratios, defaults);
-      return shape;
+      const rect = rectFromPoints(draft.start, draft.current);
+      if (rect.w < minSize || rect.h < minSize) return null;
+      return makeFib(draft.start, draft.current, defaults.ratios, defaults);
     }
   }
 }

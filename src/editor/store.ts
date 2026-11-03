@@ -3,7 +3,6 @@ import { makeMarker } from '../core/factories';
 import { newId } from '../core/factories';
 import { translateShape } from '../core/shapes';
 import type {
-  FibAnchor,
   ImageDoc,
   Point,
   Shape,
@@ -77,7 +76,6 @@ interface EditorState {
   setLabel: (label: string) => void;
   setMarkerNote: (note: string) => void;
   setRatios: (ratios: number[]) => void;
-  setFibAnchor: (anchor: FibAnchor) => void;
   setLineFlag: (flag: 'arrow' | 'extendLeft' | 'extendRight', value: boolean) => void;
 
   pushHistory: (before: Snapshot) => void;
@@ -371,23 +369,6 @@ export const useEditor = create<EditorState>((set, get) => {
       set({
         shapes: state.shapes.map((s) =>
           s.type === 'fib' && state.selection.includes(s.id) ? { ...s, ratios: [...cleaned] } : s,
-        ),
-        dirty: true,
-      });
-    },
-
-    setFibAnchor: (anchor) => {
-      const state = get();
-      if (state.selection.length === 0) {
-        const style = { ...state.style, fibAnchor: anchor };
-        set({ style });
-        saveDefaults(style);
-        return;
-      }
-      beginCoalesced(snapshotOf(state));
-      set({
-        shapes: state.shapes.map((s) =>
-          s.type === 'fib' && state.selection.includes(s.id) ? { ...s, anchor } : s,
         ),
         dirty: true,
       });

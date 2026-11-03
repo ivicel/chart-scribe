@@ -6,10 +6,12 @@ export type DashStyle = 'solid' | 'dash' | 'dot';
 
 export interface ShapeStyle {
   color: string;
+  /** 0..1 stroke / text opacity */
+  alpha: number;
   /** line width in du (1 du = image.width / 1000 document px) */
   width: number;
   dash: DashStyle;
-  /** 0..1 fill opacity, used by zone and channel */
+  /** 0..1 fill opacity, multiplied with alpha */
   fillOpacity: number;
   /** font size in du */
   fontSize: number;
@@ -58,14 +60,12 @@ export interface MarkerShape extends ShapeBase {
   note?: string;
 }
 
-export type FibAnchor = 'start' | 'end' | 'custom';
-
 export interface FibShape extends ShapeBase {
   type: 'fib';
+  /** first corner: leg start / box top-left or bottom-left */
   a: Point;
+  /** second corner: leg end, projection anchor, box bottom-right or top-right */
   b: Point;
-  anchor: FibAnchor;
-  c?: Point;
   ratios: number[];
   showLeg: boolean;
 }
@@ -90,7 +90,6 @@ export interface Viewport {
 export interface StyleDefaults extends ShapeStyle {
   arrow: boolean;
   ratios: number[];
-  fibAnchor: FibAnchor;
 }
 
 export type ToolId = 'select' | 'line' | 'hline' | 'zone' | 'channel' | 'marker' | 'fib';
@@ -115,4 +114,4 @@ export type Draft =
   | { tool: 'hline'; y: number }
   | { tool: 'zone'; start: Point; current: Point }
   | { tool: 'channel'; points: Point[]; current: Point }
-  | { tool: 'fib'; points: Point[]; current: Point };
+  | { tool: 'fib'; start: Point; current: Point };

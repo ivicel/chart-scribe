@@ -1,4 +1,4 @@
-import type { FibAnchor, StyleDefaults } from '../core/types';
+import type { StyleDefaults } from '../core/types';
 
 export const PALETTE = [
   '#22c55e',
@@ -12,6 +12,7 @@ export const PALETTE = [
 
 export const DEFAULT_STYLE: StyleDefaults = {
   color: '#22c55e',
+  alpha: 1,
   width: 2,
   dash: 'solid',
   fillOpacity: 0.12,
@@ -19,20 +20,18 @@ export const DEFAULT_STYLE: StyleDefaults = {
   radius: 12,
   arrow: false,
   ratios: [0.3, 0.5, 1, 2],
-  fibAnchor: 'end',
 };
 
 export interface RatioPreset {
   id: string;
   label: string;
   ratios: number[];
-  anchor: FibAnchor;
 }
 
 export const RATIO_PRESETS: RatioPreset[] = [
-  { id: 'mm', label: 'MM 目标', ratios: [0.3, 0.5, 1, 2], anchor: 'end' },
-  { id: 'retrace', label: 'Fib 回撤', ratios: [0.382, 0.5, 0.618, 0.786], anchor: 'start' },
-  { id: 'extension', label: 'Fib 扩展', ratios: [1, 1.272, 1.618, 2, 2.618], anchor: 'end' },
+  { id: 'mm', label: 'MM 目标', ratios: [0.3, 0.5, 1, 2] },
+  { id: 'retrace', label: 'Fib 回撤', ratios: [0.382, 0.5, 0.618, 0.786] },
+  { id: 'extension', label: 'Fib 扩展', ratios: [1, 1.272, 1.618, 2, 2.618] },
 ];
 
 const KEY = 'trading-pic.defaults.v1';

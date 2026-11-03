@@ -29,7 +29,7 @@ export function applyStroke(
 
 export function beginFill(ctx: CanvasRenderingContext2D, style: ShapeStyle): void {
   ctx.save();
-  ctx.globalAlpha = style.fillOpacity;
+  ctx.globalAlpha = style.alpha * style.fillOpacity;
   ctx.fillStyle = style.color;
 }
 

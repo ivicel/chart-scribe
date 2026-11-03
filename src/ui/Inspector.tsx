@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import type { FibAnchor, LineShape, ToolId } from '../core/types';
+import { useEffect, useState } from 'react';
+import { formatArgb, normalizeHex6, parseColor } from '../core/color';
+import type { LineShape, ToolId } from '../core/types';
 import { PALETTE, RATIO_PRESETS } from '../editor/defaults';
 import { useEditor } from '../editor/store';
 import { Icon } from './Icon';
@@ -16,12 +17,12 @@ const TOOL_LABELS: Record<ToolId, string> = {
 
 const TOOL_HINTS: Record<ToolId, string> = {
   select: '拖动形状移动；拖动白色手柄改形状；Shift 点选多选；空白拖拽框选。',
-  line: '按住拖拽画线；按住 Shift 吸附 0°/45°/90°。',
+  line: '点击起点 → 移动鼠标 → 点击终点；也可以按住拖拽。Shift 吸附 0°/45°/90°。',
   hline: '点击或拖拽确定价格水平，水平线贯穿整幅图。',
-  zone: '拖拽画矩形区间；Shift 约束为正方形。',
+  zone: '点击两个对角，或按住拖拽；Shift 约束为正方形。',
   channel: '依次点击：起点 → 方向终点 → 宽度；Enter 使用默认宽度。',
   marker: '点击落点自动编号；删除后可点“重新编号”。',
-  fib: '依次点击 A → B → C；Enter 以 B 为锚点完成。比例按腿的纵向距离投影。',
+  fib: '点击箱体左上角 → 移动鼠标 → 点击右下角；水平位限制在箱体内，百分比可调。',
 };
 
 function num(value: string, fallback: number): number {
@@ -30,7 +31,8 @@ function num(value: string, fallback: number): number {
 }
 
 function ratioText(r: number): string {
-  return Number.isInteger(r) ? String(r) : String(Number(r.toFixed(3)));
+  const percent = r * 100;
+  return `${Number.isInteger(percent) ? percent : Number(percent.toFixed(1))}%`;
 }
 
 export function Inspector() {
@@ -42,7 +44,6 @@ export function Inspector() {
   const setLabel = useEditor((s) => s.setLabel);
   const setMarkerNote = useEditor((s) => s.setMarkerNote);
   const setRatios = useEditor((s) => s.setRatios);
-  const setFibAnchor = useEditor((s) => s.setFibAnchor);
   const setLineFlag = useEditor((s) => s.setLineFlag);
   const renumberMarkers = useEditor((s) => s.renumberMarkers);
   const duplicateSelection = useEditor((s) => s.duplicateSelection);
@@ -50,6 +51,8 @@ export function Inspector() {
   const reorder = useEditor((s) => s.reorder);
 
   const [customRatio, setCustomRatio] = useState('');
+  const [argbText, setArgbText] = useState('');
+  const [argbEditing, setArgbEditing] = useState(false);
 
   const selected = shapes.filter((s) => selection.includes(s.id));
   const single = selected.length === 1 ? selected[0] : null;
@@ -60,6 +63,7 @@ export function Inspector() {
   const hasMarkers = shapes.some((s) => s.type === 'marker');
 
   const color = single?.style.color ?? selected[0]?.style.color ?? style.color;
+  const alpha = single?.style.alpha ?? selected[0]?.style.alpha ?? style.alpha;
   const width = single?.style.width ?? selected[0]?.style.width ?? style.width;
   const dash = single?.style.dash ?? selected[0]?.style.dash ?? style.dash;
   const fillOpacity = single?.style.fillOpacity ?? selected[0]?.style.fillOpacity ?? style.fillOpacity;
@@ -70,14 +74,25 @@ export function Inspector() {
 
   const showFib = fibs.length > 0 || !hasSelection;
   const fibRatios = fibs[0]?.ratios ?? style.ratios;
-  const fibAnchor: FibAnchor = fibs[0]?.anchor ?? style.fibAnchor;
   const fillRelevant = !hasSelection || selected.some((s) => s.type === 'zone' || s.type === 'channel');
   const radiusRelevant = !hasSelection || selected.some((s) => s.type === 'marker');
   const arrowRelevant = !hasSelection || lines.length > 0;
 
+  useEffect(() => {
+    if (!argbEditing) setArgbText(formatArgb(color, alpha));
+  }, [color, alpha, argbEditing]);
+
+  const commitArgb = (value: string) => {
+    setArgbText(value);
+    const parsed = parseColor(value);
+    if (!parsed) return;
+    setStyle(parsed.alpha === null ? { color: parsed.color } : { color: parsed.color, alpha: parsed.alpha });
+  };
+
   const addRatio = () => {
-    const value = num(customRatio, Number.NaN);
-    if (!Number.isFinite(value) || value === 0) return;
+    const percent = num(customRatio, Number.NaN);
+    if (!Number.isFinite(percent) || percent <= 0) return;
+    const value = percent / 100;
     const next = Array.from(new Set([...fibRatios, value])).sort((a, b) => a - b);
     setRatios(next);
     setCustomRatio('');
@@ -149,8 +164,48 @@ export function Inspector() {
                 onClick={() => setStyle({ color: item })}
               />
             ))}
+            <input
+              type="color"
+              className="color-input"
+              value={normalizeHex6(color) ?? '#22c55e'}
+              title="自定义颜色"
+              onChange={(e) => setStyle({ color: e.target.value })}
+            />
           </div>
         </div>
+
+        <label className="field">
+          <span>不透明度</span>
+          <div className="slider-row">
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.01}
+              value={alpha}
+              onChange={(e) => setStyle({ alpha: Number(e.target.value) })}
+            />
+            <span className="value">{Math.round(alpha * 100)}%</span>
+          </div>
+        </label>
+
+        <label className="field">
+          <span>ARGB</span>
+          <input
+            type="text"
+            className="mono-input"
+            spellCheck={false}
+            value={argbText}
+            placeholder="#AARRGGBB"
+            title="8 位格式 #AARRGGBB（前两位是透明度），也支持 #RRGGBB / rgb() / rgba()"
+            onFocus={() => setArgbEditing(true)}
+            onBlur={() => {
+              setArgbEditing(false);
+              setArgbText(formatArgb(color, alpha));
+            }}
+            onChange={(e) => commitArgb(e.target.value)}
+          />
+        </label>
 
         <label className="field">
           <span>线宽</span>
@@ -266,8 +321,10 @@ export function Inspector() {
 
       {showFib && (
         <div className="panel">
-          <div className="panel-title">MM / 斐波那契水平位</div>
-          <div className="panel-hint">比例 × 腿部纵向距离，从锚点投影出水平目标位。</div>
+          <div className="panel-title">MM / 斐波那契目标位</div>
+          <div className="panel-hint">
+            百分比 × 箱体纵向高度，从箱体右下角投影；100% = 等长 MM，200% = 翻倍。
+          </div>
 
           <div className="chip-row">
             {RATIO_PRESETS.map((preset) => (
@@ -275,10 +332,7 @@ export function Inspector() {
                 key={preset.id}
                 type="button"
                 className="chip-btn"
-                onClick={() => {
-                  setRatios(preset.ratios);
-                  setFibAnchor(preset.anchor);
-                }}
+                onClick={() => setRatios(preset.ratios)}
               >
                 {preset.label}
               </button>
@@ -297,7 +351,7 @@ export function Inspector() {
                   setRatios(fibRatios.filter((item) => item !== r));
                 }}
               >
-                {ratioText(r)}×
+                {ratioText(r)}
                 <span className="chip-x">×</span>
               </button>
             ))}
@@ -308,7 +362,7 @@ export function Inspector() {
               type="number"
               step={0.1}
               value={customRatio}
-              placeholder="自定义，如 1.618"
+              placeholder="自定义百分比，如 61.8"
               onChange={(e) => setCustomRatio(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') addRatio();
@@ -318,15 +372,6 @@ export function Inspector() {
               添加
             </button>
           </div>
-
-          <label className="field">
-            <span>锚点</span>
-            <select value={fibAnchor} onChange={(e) => setFibAnchor(e.target.value as FibAnchor)}>
-              <option value="end">腿终点 B</option>
-              <option value="start">腿起点 A</option>
-              <option value="custom">第三点 C</option>
-            </select>
-          </label>
         </div>
       )}
 

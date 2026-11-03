@@ -1,35 +1,75 @@
-import { distance, unionRect } from '../math';
+import { distance, rectFromPoints, unionRect } from '../math';
 import type { FibShape, Handle, Point, Rect, ShapeEnv } from '../types';
-import { applyStroke, drawChip } from './common';
+import { applyStroke, beginFill, drawChip, endFill } from './common';
 
 export interface FibLevel {
   r: number;
   y: number;
 }
 
+/** The second corner is both the end of the leg and the projection anchor. */
 export function fibAnchorPoint(shape: FibShape): Point {
-  if (shape.anchor === 'start') return shape.a;
-  if (shape.anchor === 'custom' && shape.c) return shape.c;
   return shape.b;
 }
 
 export function fibLevels(shape: FibShape): FibLevel[] {
   const delta = shape.a.y - shape.b.y;
-  const anchorY = fibAnchorPoint(shape).y;
-  return shape.ratios.map((r) => ({ r, y: anchorY - r * delta }));
+  return shape.ratios.map((r) => ({ r, y: shape.b.y - r * delta }));
 }
 
+export function fibRect(shape: FibShape): Rect {
+  return rectFromPoints(shape.a, shape.b);
+}
+
+/** ratio multiplier -> "30%" */
 export function formatRatio(r: number): string {
-  if (r === 1) return '1× MM';
-  if (r === 2) return '2× 翻倍';
-  const text = Number.isInteger(r) ? String(r) : String(Number(r.toFixed(3)));
-  return `${text}×`;
+  const percent = r * 100;
+  const text = Number.isInteger(percent) ? String(percent) : String(Number(percent.toFixed(1)));
+  return `${text}%`;
 }
 
 export function drawFib(ctx: CanvasRenderingContext2D, shape: FibShape, env: ShapeEnv): void {
-  const levels = fibLevels(shape);
-  const fontPx = shape.style.fontSize * env.unit;
+  const rect = fibRect(shape);
+  const unit = env.unit;
+  if (rect.w < 0.5 || rect.h < 0.5) return;
 
+  const levels = fibLevels(shape);
+  const fontPx = shape.style.fontSize * unit;
+  const left = rect.x;
+  const right = rect.x + rect.w;
+  const top = rect.y;
+  const bottom = rect.y + rect.h;
+  const levelYs = levels.map((level) => level.y);
+  const outerTop = Math.min(top, ...levelYs);
+  const outerBottom = Math.max(bottom, ...levelYs);
+
+  // measured leg box
+  beginFill(ctx, shape.style);
+  ctx.fillRect(left, top, rect.w, rect.h);
+  endFill(ctx);
+
+  // one dashed box wraps the measured leg and every projected level
+  ctx.save();
+  ctx.strokeStyle = shape.style.color;
+  ctx.lineWidth = Math.max(shape.style.width * unit * 0.55, 0.8 / env.scale);
+  ctx.setLineDash([Math.max(4 * unit, 3 / env.scale), Math.max(4 * unit, 3 / env.scale)]);
+  ctx.strokeRect(left, outerTop, rect.w, outerBottom - outerTop);
+  ctx.restore();
+
+  // levels
+  ctx.save();
+  ctx.strokeStyle = shape.style.color;
+  ctx.lineWidth = Math.max(shape.style.width * unit, 0.8 / env.scale);
+  ctx.setLineDash([Math.max(6 * unit, 3 / env.scale), Math.max(4 * unit, 3 / env.scale)]);
+  for (const level of levels) {
+    ctx.beginPath();
+    ctx.moveTo(left, level.y);
+    ctx.lineTo(right, level.y);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // leg
   if (shape.showLeg && distance(shape.a, shape.b) > 0.5) {
     applyStroke(ctx, { ...shape.style, dash: 'solid' }, env, 1);
     ctx.beginPath();
@@ -38,11 +78,10 @@ export function drawFib(ctx: CanvasRenderingContext2D, shape: FibShape, env: Sha
     ctx.stroke();
   }
 
-  // anchor marker
-  const anchor = fibAnchorPoint(shape);
+  // anchor
   ctx.save();
   ctx.beginPath();
-  ctx.arc(anchor.x, anchor.y, 3.5 * env.unit, 0, Math.PI * 2);
+  ctx.arc(shape.b.x, shape.b.y, 3.5 * unit, 0, Math.PI * 2);
   ctx.fillStyle = 'rgba(8, 10, 14, 0.85)';
   ctx.fill();
   ctx.strokeStyle = shape.style.color;
@@ -50,39 +89,34 @@ export function drawFib(ctx: CanvasRenderingContext2D, shape: FibShape, env: Sha
   ctx.stroke();
   ctx.restore();
 
-  if (levels.length === 0) return;
-
-  ctx.save();
-  ctx.strokeStyle = shape.style.color;
-  ctx.lineWidth = Math.max(shape.style.width * env.unit, 0.8 / env.scale);
-  ctx.setLineDash([Math.max(6 * env.unit, 3 / env.scale), Math.max(4 * env.unit, 3 / env.scale)]);
-  for (const level of levels) {
-    ctx.beginPath();
-    ctx.moveTo(0, level.y);
-    ctx.lineTo(env.width, level.y);
-    ctx.stroke();
-  }
-  ctx.restore();
-
+  // percentage labels inside the right edge
   let lastLabelY = Number.NaN;
   for (const level of levels) {
     if (Number.isFinite(lastLabelY) && Math.abs(level.y - lastLabelY) < fontPx * 1.25) continue;
     drawChip(
       ctx,
       formatRatio(level.r),
-      env.width - 8 * env.unit,
+      right - 6 * unit,
       level.y,
       'right',
       shape.style.color,
       fontPx,
-      env.unit,
+      unit,
     );
     lastLabelY = level.y;
   }
 
   if (shape.label) {
-    const mid = { x: (shape.a.x + shape.b.x) / 2, y: (shape.a.y + shape.b.y) / 2 };
-    drawChip(ctx, shape.label, mid.x, mid.y - 14 * env.unit, 'left', shape.style.color, fontPx, env.unit);
+    drawChip(
+      ctx,
+      shape.label,
+      left + 6 * unit,
+      top + 6 * unit + fontPx * 0.5,
+      'left',
+      shape.style.color,
+      fontPx,
+      unit,
+    );
   }
 }
 
@@ -96,6 +130,8 @@ export function hitFib(shape: FibShape, p: Point, _env: ShapeEnv, tol: number): 
       if (distance(p, proj) <= tol) return true;
     }
   }
+  const rect = fibRect(shape);
+  if (p.x < rect.x - tol || p.x > rect.x + rect.w + tol) return false;
   for (const level of fibLevels(shape)) {
     if (Math.abs(p.y - level.y) <= tol) return true;
   }
@@ -103,29 +139,19 @@ export function hitFib(shape: FibShape, p: Point, _env: ShapeEnv, tol: number): 
 }
 
 export function fibHandles(shape: FibShape): Handle[] {
-  const handles: Handle[] = [
+  return [
     { id: 'a', point: shape.a, cursor: 'crosshair' },
     { id: 'b', point: shape.b, cursor: 'crosshair' },
   ];
-  if (shape.anchor === 'custom' && shape.c) {
-    handles.push({ id: 'c', point: shape.c, cursor: 'move' });
-  }
-  return handles;
 }
 
-export function fibBounds(shape: FibShape, env: ShapeEnv): Rect {
-  const x = Math.min(shape.a.x, shape.b.x);
-  const y = Math.min(shape.a.y, shape.b.y);
-  let rect: Rect = {
-    x,
-    y,
-    w: Math.abs(shape.b.x - shape.a.x),
-    h: Math.abs(shape.b.y - shape.a.y),
-  };
+export function fibBounds(shape: FibShape, _env: ShapeEnv): Rect {
+  const rect = fibRect(shape);
+  let result = rect;
   for (const level of fibLevels(shape)) {
-    rect = unionRect(rect, { x: 0, y: level.y, w: env.width, h: 0 });
+    result = unionRect(result, { x: rect.x, y: level.y, w: rect.w, h: 0 });
   }
-  return rect;
+  return result;
 }
 
 export function translateFib(shape: FibShape, dx: number, dy: number): FibShape {
@@ -133,13 +159,11 @@ export function translateFib(shape: FibShape, dx: number, dy: number): FibShape 
     ...shape,
     a: { x: shape.a.x + dx, y: shape.a.y + dy },
     b: { x: shape.b.x + dx, y: shape.b.y + dy },
-    c: shape.c ? { x: shape.c.x + dx, y: shape.c.y + dy } : shape.c,
   };
 }
 
 export function moveFibHandle(shape: FibShape, handleId: string, p: Point): FibShape {
   if (handleId === 'a') return { ...shape, a: p };
   if (handleId === 'b') return { ...shape, b: p };
-  if (handleId === 'c') return { ...shape, anchor: 'custom', c: p };
   return shape;
 }

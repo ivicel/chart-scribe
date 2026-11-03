@@ -1,6 +1,5 @@
 import type {
   ChannelShape,
-  FibAnchor,
   FibShape,
   LineShape,
   MarkerShape,
@@ -54,8 +53,6 @@ export function makeMarker(at: Point, seq: number, style: ShapeStyle): MarkerSha
 export function makeFib(
   a: Point,
   b: Point,
-  anchor: FibAnchor,
-  c: Point | undefined,
   ratios: number[],
   style: ShapeStyle,
 ): FibShape {
@@ -64,8 +61,6 @@ export function makeFib(
     type: 'fib',
     a,
     b,
-    anchor,
-    c,
     ratios: [...ratios],
     showLeg: true,
     style: copyStyle(style),

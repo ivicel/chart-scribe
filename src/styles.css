@@ -408,6 +408,30 @@ select:focus-visible {
   box-shadow: 0 0 0 2px rgba(79, 156, 249, 0.45);
 }
 
+.color-input {
+  width: 25px;
+  height: 25px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+
+.color-input::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.color-input::-webkit-color-swatch {
+  border: 1px solid var(--border);
+  border-radius: 50%;
+}
+
+.mono-input {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  letter-spacing: 0.4px;
+}
+
 .check {
   display: flex;
   align-items: center;

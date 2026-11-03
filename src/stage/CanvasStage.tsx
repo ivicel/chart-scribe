@@ -199,7 +199,7 @@ export function CanvasStage() {
     const finishDraft = (): boolean => {
       const draft = draftRef.current;
       if (!draft) return false;
-      if ((draft.tool === 'channel' || draft.tool === 'fib') && draft.points.length < 2) return false;
+      if (draft.tool === 'channel' && draft.points.length < 2) return false;
       commitDraftShape();
       return true;
     };
@@ -300,11 +300,29 @@ export function CanvasStage() {
         return;
       }
 
-      if (state.tool === 'line' || state.tool === 'zone') {
-        draftRef.current =
-          state.tool === 'line'
-            ? { tool: 'line', start: doc, current: doc }
-            : { tool: 'zone', start: doc, current: doc };
+      if (state.tool === 'line' || state.tool === 'zone' || state.tool === 'fib') {
+        const draft = draftRef.current;
+        if (draft && (draft.tool === 'line' || draft.tool === 'zone' || draft.tool === 'fib')) {
+          const current =
+            draft.tool === 'line' && e.shiftKey
+              ? angleSnap(draft.start, doc)
+              : draft.tool === 'zone' && e.shiftKey
+                ? squareCorner(draft.start, doc)
+                : doc;
+          draftRef.current = { ...draft, current };
+          commitDraftShape();
+          interactionRef.current = { kind: 'none' };
+          requestRender();
+          return;
+        }
+
+        if (state.tool === 'line') {
+          draftRef.current = { tool: 'line', start: doc, current: doc };
+        } else if (state.tool === 'zone') {
+          draftRef.current = { tool: 'zone', start: doc, current: doc };
+        } else {
+          draftRef.current = { tool: 'fib', start: doc, current: doc };
+        }
         interactionRef.current = { kind: 'create', start: doc, moved: false };
         requestRender();
         return;
@@ -321,18 +339,6 @@ export function CanvasStage() {
         }
         requestRender();
         return;
-      }
-
-      if (state.tool === 'fib') {
-        const draft = draftRef.current;
-        if (draft && draft.tool === 'fib') {
-          const points = [...draft.points, doc];
-          draftRef.current = { tool: 'fib', points, current: doc };
-          if (points.length >= 3) commitDraftShape();
-        } else {
-          draftRef.current = { tool: 'fib', points: [doc], current: doc };
-        }
-        requestRender();
       }
     };
 
@@ -358,8 +364,15 @@ export function CanvasStage() {
             draftRef.current = { ...draft, current: e.shiftKey ? angleSnap(interaction.start, doc) : doc };
           } else if (draft && draft.tool === 'zone') {
             draftRef.current = { ...draft, current: e.shiftKey ? squareCorner(interaction.start, doc) : doc };
+          } else if (draft && draft.tool === 'fib') {
+            draftRef.current = { ...draft, current: doc };
           }
-          interaction.moved = true;
+          if (
+            !interaction.moved &&
+            Math.hypot(doc.x - interaction.start.x, doc.y - interaction.start.y) * state.viewport.scale > 2
+          ) {
+            interaction.moved = true;
+          }
           break;
         }
         case 'hline': {
@@ -398,7 +411,9 @@ export function CanvasStage() {
         }
         case 'none': {
           const draft = draftRef.current;
-          if (draft && (draft.tool === 'channel' || draft.tool === 'fib')) {
+          if (draft && draft.tool === 'line') {
+            draftRef.current = { ...draft, current: e.shiftKey ? angleSnap(draft.start, doc) : doc };
+          } else if (draft && (draft.tool === 'channel' || draft.tool === 'fib')) {
             draftRef.current = { ...draft, current: doc };
           }
           break;
@@ -413,7 +428,10 @@ export function CanvasStage() {
       const state = useEditor.getState();
       const interaction = interactionRef.current;
 
-      if (interaction.kind === 'create' || interaction.kind === 'hline') {
+      if (interaction.kind === 'create') {
+        if (interaction.moved) commitDraftShape();
+        interactionRef.current = { kind: 'none' };
+      } else if (interaction.kind === 'hline') {
         commitDraftShape();
         interactionRef.current = { kind: 'none' };
       } else if (interaction.kind === 'move' || interaction.kind === 'resize') {

@@ -6,6 +6,8 @@ import * as marker from './marker';
 import * as zone from './zone';
 
 export function drawShape(ctx: CanvasRenderingContext2D, shape: Shape, env: ShapeEnv): void {
+  ctx.save();
+  ctx.globalAlpha *= shape.style.alpha;
   switch (shape.type) {
     case 'line':
       line.drawLine(ctx, shape, env);
@@ -23,6 +25,7 @@ export function drawShape(ctx: CanvasRenderingContext2D, shape: Shape, env: Shap
       fib.drawFib(ctx, shape, env);
       break;
   }
+  ctx.restore();
 }
 
 export function hitShape(shape: Shape, p: Point, env: ShapeEnv, tol: number): boolean {
