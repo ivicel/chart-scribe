@@ -413,6 +413,8 @@ export function CanvasStage() {
           const draft = draftRef.current;
           if (draft && draft.tool === 'line') {
             draftRef.current = { ...draft, current: e.shiftKey ? angleSnap(draft.start, doc) : doc };
+          } else if (draft && draft.tool === 'zone') {
+            draftRef.current = { ...draft, current: e.shiftKey ? squareCorner(draft.start, doc) : doc };
           } else if (draft && (draft.tool === 'channel' || draft.tool === 'fib')) {
             draftRef.current = { ...draft, current: doc };
           }
