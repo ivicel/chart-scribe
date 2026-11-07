@@ -68,8 +68,8 @@ describe('fib / measured move box', () => {
 });
 
 describe('zone / channel defaults', () => {
-  it('uses a 1.5 default stroke and a 0 border for fill-only tools', () => {
-    expect(DEFAULT_STYLE.width).toBe(1.5);
+  it('uses a 1.0 default stroke and a 0 border for fill-only tools', () => {
+    expect(DEFAULT_STYLE.width).toBe(1.0);
     expect(DEFAULT_STYLE.zoneBorderWidth).toBe(0);
     expect(DEFAULT_STYLE.channelBorderWidth).toBe(0);
   });

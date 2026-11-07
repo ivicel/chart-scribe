@@ -56,11 +56,10 @@ export function drawFib(ctx: CanvasRenderingContext2D, shape: FibShape, env: Sha
   ctx.fillRect(left, rect.y, rect.w, rect.h);
   endFill(ctx);
 
-  // Horizontal levels only; the tool has no vertical side rails.
+  // Horizontal levels only; the tool has no vertical side rails. The style's
+  // dash pattern applies here (and to the leg), so the inspector is effective.
   ctx.save();
-  ctx.strokeStyle = shape.style.color;
-  ctx.lineWidth = Math.max(shape.style.width * unit, 0.8 / env.scale);
-  ctx.setLineDash([Math.max(6 * unit, 3 / env.scale), Math.max(4 * unit, 3 / env.scale)]);
+  applyStroke(ctx, shape.style, env, 1);
   for (const level of levels) {
     ctx.beginPath();
     ctx.moveTo(left, level.y);
@@ -71,7 +70,7 @@ export function drawFib(ctx: CanvasRenderingContext2D, shape: FibShape, env: Sha
 
   // leg
   if (shape.showLeg && distance(shape.a, shape.b) > 0.5) {
-    applyStroke(ctx, { ...shape.style, dash: 'solid' }, env, 1);
+    applyStroke(ctx, shape.style, env, 1);
     ctx.beginPath();
     ctx.moveTo(shape.a.x, shape.a.y);
     ctx.lineTo(shape.b.x, shape.b.y);

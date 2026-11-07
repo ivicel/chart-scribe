@@ -13,7 +13,7 @@ export const PALETTE = [
 export const DEFAULT_STYLE: StyleDefaults = {
   color: '#22c55e',
   alpha: 1,
-  width: 1.5,
+  width: 1.0,
   dash: 'solid',
   fillOpacity: 0.12,
   fontSize: 13,
@@ -36,8 +36,12 @@ export const RATIO_PRESETS: RatioPreset[] = [
   { id: 'extension', label: 'Fib 扩展', ratios: [1, 1.272, 1.618, 2, 2.618] },
 ];
 
-const KEY = 'trading-pic.defaults.v2';
-const LEGACY_KEY = 'trading-pic.defaults.v1';
+const KEY = 'trading-pic.defaults.v3';
+/** Old keys plus the default width they used, so an untouched default can move to 1.0. */
+const LEGACY_KEYS: Array<[key: string, oldDefaultWidth: number]> = [
+  ['trading-pic.defaults.v2', 1.5],
+  ['trading-pic.defaults.v1', 2],
+];
 
 function storage(): Storage | null {
   try {
@@ -52,18 +56,22 @@ function baseDefaults(): StyleDefaults {
   return { ...DEFAULT_STYLE, ratios: [...DEFAULT_STYLE.ratios] };
 }
 
-function normalize(raw: string, forceNewWidth: boolean): StyleDefaults | null {
+function normalize(raw: string, oldDefaultWidth?: number): StyleDefaults | null {
   try {
     const parsed = JSON.parse(raw) as Partial<StyleDefaults>;
     const ratios =
       Array.isArray(parsed.ratios) && parsed.ratios.length > 0
         ? parsed.ratios.filter((r): r is number => typeof r === 'number' && Number.isFinite(r))
         : [...DEFAULT_STYLE.ratios];
+    // Move the previous default width to 1.0 once; keep a user's custom value.
+    const width =
+      typeof parsed.width === 'number' && parsed.width !== oldDefaultWidth
+        ? parsed.width
+        : DEFAULT_STYLE.width;
     return {
       ...DEFAULT_STYLE,
       ...parsed,
-      // v1 stored the old 2.0 default; migrate it once to the new 1.5 default.
-      width: forceNewWidth || typeof parsed.width !== 'number' ? DEFAULT_STYLE.width : parsed.width,
+      width,
       ratios,
     };
   } catch {
@@ -77,12 +85,13 @@ export function loadDefaults(): StyleDefaults {
   try {
     const current = store.getItem(KEY);
     if (current) {
-      const normalized = normalize(current, false);
+      const normalized = normalize(current);
       if (normalized) return normalized;
     }
-    const legacy = store.getItem(LEGACY_KEY);
-    if (legacy) {
-      const migrated = normalize(legacy, true);
+    for (const [legacyKey, oldDefaultWidth] of LEGACY_KEYS) {
+      const legacy = store.getItem(legacyKey);
+      if (!legacy) continue;
+      const migrated = normalize(legacy, oldDefaultWidth);
       if (migrated) {
         store.setItem(KEY, JSON.stringify(migrated));
         return migrated;
