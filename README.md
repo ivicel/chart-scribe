@@ -61,7 +61,16 @@ npm run tauri build  # 打包 MSI / NSIS 安装包
 ## 疑难排解
 
 - 首次 `npm run tauri dev` 会编译 Rust 依赖，需要可访问 crates.io 的网络与 MSVC 工具链。
-- 在远程桌面或受限环境下，若 WebView2 启动报“拒绝访问”/白屏，可尝试禁用 GPU：
+- **启动即报 WebView2 `0x8000FFFF` / `0x800700AA` / “拒绝访问”**：先检查项目目录的完整性标签：
+  ```powershell
+  icacls "<项目路径>" | Select-String Mandatory
+  ```
+  如果显示 `Low Mandatory Level`，说明目录或 exe 被标记为低完整性（常见于从沙箱、低完整性位置复制项目），WebView2 无法写入 `%LOCALAPPDATA%`。用**管理员 PowerShell** 执行：
+  ```powershell
+  icacls "<项目路径>" /setintegritylevel Medium /T /C /Q
+  ```
+  然后重新运行。`npm run tauri dev` / `tauri build` 启动前会自动检查并给出提示。
+- 在远程桌面或受限环境下，若 WebView2 白屏，可尝试禁用 GPU：
   `set WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--disable-gpu --no-sandbox`
 - 图片超过 40MP 会自动等比缩小；2x 导出单边超过 16384px 时会提示改用 1x。
 
