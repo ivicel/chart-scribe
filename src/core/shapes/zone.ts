@@ -11,8 +11,10 @@ export function drawZone(ctx: CanvasRenderingContext2D, shape: ZoneShape, env: S
   beginFill(ctx, shape.style);
   ctx.fillRect(r.x, r.y, r.w, r.h);
   endFill(ctx);
-  applyStroke(ctx, shape.style, env, 1);
-  ctx.strokeRect(r.x, r.y, r.w, r.h);
+  if (shape.style.width > 0) {
+    applyStroke(ctx, shape.style, env, 1);
+    ctx.strokeRect(r.x, r.y, r.w, r.h);
+  }
 
   if (shape.label) {
     drawChip(ctx, shape.label, r.x + 6 * env.unit, r.y + 6 * env.unit + shape.style.fontSize * env.unit * 0.5, 'left', shape.style.color, shape.style.fontSize * env.unit, env.unit);

@@ -13,13 +13,15 @@ export const PALETTE = [
 export const DEFAULT_STYLE: StyleDefaults = {
   color: '#22c55e',
   alpha: 1,
-  width: 2,
+  width: 1.5,
   dash: 'solid',
   fillOpacity: 0.12,
   fontSize: 13,
   radius: 12,
   arrow: false,
   ratios: [0.3, 0.5, 1, 2],
+  zoneBorderWidth: 0,
+  channelBorderWidth: 0,
 };
 
 export interface RatioPreset {
@@ -34,7 +36,8 @@ export const RATIO_PRESETS: RatioPreset[] = [
   { id: 'extension', label: 'Fib 扩展', ratios: [1, 1.272, 1.618, 2, 2.618] },
 ];
 
-const KEY = 'trading-pic.defaults.v1';
+const KEY = 'trading-pic.defaults.v2';
+const LEGACY_KEY = 'trading-pic.defaults.v1';
 
 function storage(): Storage | null {
   try {
@@ -45,21 +48,50 @@ function storage(): Storage | null {
   }
 }
 
-export function loadDefaults(): StyleDefaults {
-  const store = storage();
-  if (!store) return { ...DEFAULT_STYLE, ratios: [...DEFAULT_STYLE.ratios] };
+function baseDefaults(): StyleDefaults {
+  return { ...DEFAULT_STYLE, ratios: [...DEFAULT_STYLE.ratios] };
+}
+
+function normalize(raw: string, forceNewWidth: boolean): StyleDefaults | null {
   try {
-    const raw = store.getItem(KEY);
-    if (!raw) return { ...DEFAULT_STYLE, ratios: [...DEFAULT_STYLE.ratios] };
     const parsed = JSON.parse(raw) as Partial<StyleDefaults>;
     const ratios =
       Array.isArray(parsed.ratios) && parsed.ratios.length > 0
         ? parsed.ratios.filter((r): r is number => typeof r === 'number' && Number.isFinite(r))
         : [...DEFAULT_STYLE.ratios];
-    return { ...DEFAULT_STYLE, ...parsed, ratios };
+    return {
+      ...DEFAULT_STYLE,
+      ...parsed,
+      // v1 stored the old 2.0 default; migrate it once to the new 1.5 default.
+      width: forceNewWidth || typeof parsed.width !== 'number' ? DEFAULT_STYLE.width : parsed.width,
+      ratios,
+    };
   } catch {
-    return { ...DEFAULT_STYLE, ratios: [...DEFAULT_STYLE.ratios] };
+    return null;
   }
+}
+
+export function loadDefaults(): StyleDefaults {
+  const store = storage();
+  if (!store) return baseDefaults();
+  try {
+    const current = store.getItem(KEY);
+    if (current) {
+      const normalized = normalize(current, false);
+      if (normalized) return normalized;
+    }
+    const legacy = store.getItem(LEGACY_KEY);
+    if (legacy) {
+      const migrated = normalize(legacy, true);
+      if (migrated) {
+        store.setItem(KEY, JSON.stringify(migrated));
+        return migrated;
+      }
+    }
+  } catch {
+    // fall through to defaults
+  }
+  return baseDefaults();
 }
 
 export function saveDefaults(style: StyleDefaults): void {

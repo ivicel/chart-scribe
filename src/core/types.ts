@@ -62,10 +62,11 @@ export interface MarkerShape extends ShapeBase {
 
 export interface FibShape extends ShapeBase {
   type: 'fib';
-  /** first corner: leg start / box top-left or bottom-left */
+  /** leg start (0%), box top-left or bottom-left */
   a: Point;
-  /** second corner: leg end, projection anchor, box bottom-right or top-right */
+  /** leg end (100%), box bottom-right or top-right */
   b: Point;
+  /** positions from a (0) to b (1); values above 1 extend beyond the end */
   ratios: number[];
   showLeg: boolean;
 }
@@ -90,6 +91,10 @@ export interface Viewport {
 export interface StyleDefaults extends ShapeStyle {
   arrow: boolean;
   ratios: number[];
+  /** border width for new zones; 0 means fill only */
+  zoneBorderWidth: number;
+  /** border width for new channels; 0 means fill only */
+  channelBorderWidth: number;
 }
 
 export type ToolId = 'select' | 'line' | 'hline' | 'zone' | 'channel' | 'marker' | 'fib';

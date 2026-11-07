@@ -51,6 +51,8 @@ export function drawSelection(
   ctx.strokeStyle = ACCENT;
   ctx.fillStyle = 'rgba(79, 156, 249, 0.06)';
   for (const shape of selected) {
+    // A single selected line keeps only its endpoint handles; the dashed box is noise.
+    if (selected.length === 1 && shape.type === 'line') continue;
     const r = shapeBounds(shape, env);
     const sr = {
       x: r.x * vp.scale + vp.x,

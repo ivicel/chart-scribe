@@ -73,6 +73,8 @@ interface EditorState {
   renumberMarkers: () => void;
 
   setStyle: (patch: Partial<ShapeStyle>) => void;
+  /** Set the default width of the active tool (zone/channel have their own border width). */
+  setToolWidth: (width: number) => void;
   setLabel: (label: string) => void;
   setMarkerNote: (note: string) => void;
   setRatios: (ratios: number[]) => void;
@@ -329,6 +331,16 @@ export const useEditor = create<EditorState>((set, get) => {
         shapes: state.shapes.map((s) => (state.selection.includes(s.id) ? withStyle(s, patch) : s)),
         dirty: true,
       });
+    },
+
+    setToolWidth: (value) => {
+      const state = get();
+      const style = { ...state.style };
+      if (state.tool === 'zone') style.zoneBorderWidth = value;
+      else if (state.tool === 'channel') style.channelBorderWidth = value;
+      else style.width = value;
+      set({ style });
+      saveDefaults(style);
     },
 
     setLabel: (label) => {

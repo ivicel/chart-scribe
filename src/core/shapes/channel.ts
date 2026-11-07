@@ -41,16 +41,18 @@ export function drawChannel(ctx: CanvasRenderingContext2D, shape: ChannelShape, 
     endFill(ctx);
   }
 
-  applyStroke(ctx, shape.style, env, 1);
-  ctx.beginPath();
-  ctx.moveTo(quad.p1.x, quad.p1.y);
-  ctx.lineTo(quad.p2.x, quad.p2.y);
-  ctx.stroke();
-  if (wide) {
+  if (shape.style.width > 0) {
+    applyStroke(ctx, shape.style, env, 1);
     ctx.beginPath();
-    ctx.moveTo(quad.q1.x, quad.q1.y);
-    ctx.lineTo(quad.q2.x, quad.q2.y);
+    ctx.moveTo(quad.p1.x, quad.p1.y);
+    ctx.lineTo(quad.p2.x, quad.p2.y);
     ctx.stroke();
+    if (wide) {
+      ctx.beginPath();
+      ctx.moveTo(quad.q1.x, quad.q1.y);
+      ctx.lineTo(quad.q2.x, quad.q2.y);
+      ctx.stroke();
+    }
   }
 
   if (shape.label) {

@@ -42,7 +42,7 @@ export function drawChip(
   text: string,
   x: number,
   y: number,
-  align: 'left' | 'right',
+  align: 'left' | 'right' | 'center',
   color: string,
   fontPx: number,
   unit: number,
@@ -55,7 +55,7 @@ export function drawChip(
   ctx.textAlign = align;
   ctx.textBaseline = 'middle';
   const textW = ctx.measureText(text).width;
-  const left = align === 'left' ? x : x - textW;
+  const left = align === 'left' ? x : align === 'right' ? x - textW : x - textW / 2;
   ctx.fillStyle = 'rgba(8, 10, 14, 0.74)';
   ctx.beginPath();
   ctx.roundRect(left - padX, y - fontPx / 2 - padY, textW + padX * 2, fontPx + padY * 2, 3 * unit);

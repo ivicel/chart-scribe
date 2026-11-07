@@ -17,13 +17,13 @@ export function draftToShape(draft: Draft, defaults: StyleDefaults, env: ShapeEn
         arrow: defaults.arrow,
       });
     case 'zone':
-      return makeZone(draft.start, draft.current, defaults);
+      return makeZone(draft.start, draft.current, { ...defaults, width: defaults.zoneBorderWidth });
     case 'channel': {
       const [p0, p1] = draft.points;
       if (!p0) return null;
       if (!p1) return makeLine(p0, draft.current, defaults, {});
       const width = dot(sub(draft.current, p0), channelNormalBetween(p0, p1));
-      return makeChannel(p0, p1, width, defaults);
+      return makeChannel(p0, p1, width, { ...defaults, width: defaults.channelBorderWidth });
     }
     case 'fib':
       return makeFib(draft.start, draft.current, defaults.ratios, defaults);
@@ -49,7 +49,7 @@ export function finalizeDraft(
     case 'zone': {
       const r = rectFromPoints(draft.start, draft.current);
       if (Math.max(r.w, r.h) < minSize) return null;
-      return makeZone(draft.start, draft.current, defaults);
+      return makeZone(draft.start, draft.current, { ...defaults, width: defaults.zoneBorderWidth });
     }
     case 'channel': {
       const [p0, p1, p2] = draft.points;
@@ -57,7 +57,10 @@ export function finalizeDraft(
       const n = channelNormalBetween(p0, p1);
       const width = p2 ? dot(sub(p2, p0), n) : 60 * env.unit;
       if (Math.abs(width) < 0.5) return null;
-      const shape: ChannelShape = makeChannel(p0, p1, width, defaults);
+      const shape: ChannelShape = makeChannel(p0, p1, width, {
+        ...defaults,
+        width: defaults.channelBorderWidth,
+      });
       return shape;
     }
     case 'fib': {
