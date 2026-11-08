@@ -218,8 +218,10 @@ export const useEditor = create<EditorState>((set, get) => {
 
     addShape: (shape) => {
       const state = get();
+      // Smudge masks cover the image, so keep them below every annotation.
+      const shapes = shape.type === 'smudge' ? [shape, ...state.shapes] : [...state.shapes, shape];
       commit(snapshotOf(state), {
-        shapes: [...state.shapes, shape],
+        shapes,
         selection: [shape.id],
       });
     },
@@ -262,8 +264,11 @@ export const useEditor = create<EditorState>((set, get) => {
         clones.push(clone);
       }
       if (clones.length === 0) return;
+      // Copies of smudge masks also belong below annotations.
+      const smudgeClones = clones.filter((s) => s.type === 'smudge');
+      const regularClones = clones.filter((s) => s.type !== 'smudge');
       commit(snapshotOf(state), {
-        shapes: [...state.shapes, ...clones],
+        shapes: [...smudgeClones, ...state.shapes, ...regularClones],
         markerSeq: nextSeq,
         selection: clones.map((s) => s.id),
       });
@@ -338,6 +343,7 @@ export const useEditor = create<EditorState>((set, get) => {
       const style = { ...state.style };
       if (state.tool === 'zone') style.zoneBorderWidth = value;
       else if (state.tool === 'channel') style.channelBorderWidth = value;
+      else if (state.tool === 'smudge') style.brushWidth = value;
       else style.width = value;
       set({ style });
       saveDefaults(style);

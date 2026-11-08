@@ -1,5 +1,5 @@
 import { distance, dot, normalize, perp, rectFromPoints, sub } from './math';
-import { makeChannel, makeFib, makeLine, makeZone } from './factories';
+import { makeChannel, makeFib, makeLine, makeSmudge, makeZone } from './factories';
 import type { ChannelShape, Draft, Shape, ShapeEnv, StyleDefaults } from './types';
 
 function channelNormalBetween(a: { x: number; y: number }, b: { x: number; y: number }) {
@@ -33,6 +33,8 @@ export function draftToShape(draft: Draft, defaults: StyleDefaults, env: ShapeEn
     }
     case 'fib':
       return makeFib(draft.start, draft.current, defaults.ratios, defaults);
+    case 'smudge':
+      return makeSmudge(draft.points, { ...defaults, width: defaults.brushWidth });
   }
 }
 
@@ -74,6 +76,10 @@ export function finalizeDraft(
       const rect = rectFromPoints(draft.start, draft.current);
       if (rect.w < minSize || rect.h < minSize) return null;
       return makeFib(draft.start, draft.current, defaults.ratios, defaults);
+    }
+    case 'smudge': {
+      if (draft.points.length === 0) return null;
+      return makeSmudge(draft.points, { ...defaults, width: defaults.brushWidth });
     }
   }
 }

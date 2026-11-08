@@ -41,6 +41,10 @@ export function EmptyState({ onOpen, onPaste }: { onOpen: () => void; onPaste: (
             <span className="dot" style={{ background: '#a855f7' }} />
             MM / 斐波那契目标位
           </li>
+          <li>
+            <span className="dot" style={{ background: '#14b8a6' }} />
+            涂抹遮挡图片文字
+          </li>
         </ul>
       </div>
     </div>

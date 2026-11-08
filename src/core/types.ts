@@ -19,7 +19,7 @@ export interface ShapeStyle {
   radius: number;
 }
 
-export type ShapeType = 'line' | 'zone' | 'channel' | 'marker' | 'fib';
+export type ShapeType = 'line' | 'zone' | 'channel' | 'marker' | 'fib' | 'smudge';
 
 export interface ShapeBase {
   id: string;
@@ -71,7 +71,13 @@ export interface FibShape extends ShapeBase {
   showLeg: boolean;
 }
 
-export type Shape = LineShape | ZoneShape | ChannelShape | MarkerShape | FibShape;
+/** Freehand covering brush. Painted below annotations to hide image text. */
+export interface SmudgeShape extends ShapeBase {
+  type: 'smudge';
+  points: Point[];
+}
+
+export type Shape = LineShape | ZoneShape | ChannelShape | MarkerShape | FibShape | SmudgeShape;
 
 export interface ImageDoc {
   bitmap: ImageBitmap;
@@ -95,9 +101,19 @@ export interface StyleDefaults extends ShapeStyle {
   zoneBorderWidth: number;
   /** border width for new channels; 0 means fill only */
   channelBorderWidth: number;
+  /** brush diameter for new smudges, in du */
+  brushWidth: number;
 }
 
-export type ToolId = 'select' | 'line' | 'hline' | 'zone' | 'channel' | 'marker' | 'fib';
+export type ToolId =
+  | 'select'
+  | 'line'
+  | 'hline'
+  | 'zone'
+  | 'channel'
+  | 'marker'
+  | 'fib'
+  | 'smudge';
 
 export interface ShapeEnv {
   /** document px per du */
@@ -119,4 +135,5 @@ export type Draft =
   | { tool: 'hline'; y: number }
   | { tool: 'zone'; start: Point; current: Point }
   | { tool: 'channel'; points: Point[]; current: Point }
-  | { tool: 'fib'; start: Point; current: Point };
+  | { tool: 'fib'; start: Point; current: Point }
+  | { tool: 'smudge'; points: Point[] };

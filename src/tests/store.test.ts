@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { makeMarker, makeZone } from '../core/factories';
+import { makeMarker, makeSmudge, makeZone } from '../core/factories';
 import type { MarkerShape, Shape } from '../core/types';
 import { DEFAULT_STYLE } from '../editor/defaults';
 import { useEditor } from '../editor/store';
@@ -41,6 +41,25 @@ describe('editor store history', () => {
     expect(state.selection).toEqual([zone.id]);
     expect(state.dirty).toBe(true);
     expect(state.past).toHaveLength(1);
+  });
+
+  it('keeps smudge masks below annotations', () => {
+    const zone = makeZone({ x: 0, y: 0 }, { x: 10, y: 10 }, DEFAULT_STYLE);
+    const smudge = makeSmudge([{ x: 2, y: 2 }], DEFAULT_STYLE);
+    useEditor.getState().addShape(zone);
+    useEditor.getState().addShape(smudge);
+    expect(useEditor.getState().shapes.map((s) => s.type)).toEqual(['smudge', 'zone']);
+  });
+
+  it('keeps duplicated smudges below annotations', () => {
+    const zone = makeZone({ x: 0, y: 0 }, { x: 10, y: 10 }, DEFAULT_STYLE);
+    const smudge = makeSmudge([{ x: 2, y: 2 }], DEFAULT_STYLE);
+    useEditor.getState().addShape(zone);
+    useEditor.getState().addShape(smudge);
+    useEditor.getState().duplicateSelection();
+    const shapes = useEditor.getState().shapes;
+    expect(shapes.filter((s) => s.type === 'smudge')).toHaveLength(2);
+    expect(shapes.at(-1)?.type).toBe('zone');
   });
 
   it('undoes and redoes shape creation', () => {

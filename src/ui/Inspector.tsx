@@ -13,6 +13,7 @@ const TOOL_LABELS: Record<ToolId, string> = {
   channel: '通道',
   marker: '序号',
   fib: 'MM / Fibonacci',
+  smudge: '涂抹',
 };
 
 const TOOL_HINTS: Record<ToolId, string> = {
@@ -23,6 +24,7 @@ const TOOL_HINTS: Record<ToolId, string> = {
   channel: '依次点击：起点 → 方向终点 → 宽度；第二点后先显示默认宽度背景，第三点调整。边框默认 0，选中后可加边框。',
   marker: '点击落点自动编号；删除后可点“重新编号”。',
   fib: '按住从起点拖到终点，或点击起点再点击终点；0% 在起点、100% 在终点。选中后可拖动右侧圆点调整百分比，点击面板里的百分比可直接修改。',
+  smudge: '按住拖拽涂抹，覆盖图片上的文字；把颜色调成图表背景色最自然，笔刷大小可调。',
 };
 
 function num(value: string, fallback: number): number {
@@ -72,7 +74,9 @@ export function Inspector() {
       ? style.zoneBorderWidth
       : !hasSelection && tool === 'channel'
         ? style.channelBorderWidth
-        : style.width;
+        : !hasSelection && tool === 'smudge'
+          ? style.brushWidth
+          : style.width;
   const width = single?.style.width ?? selected[0]?.style.width ?? defaultWidth;
   const dash = single?.style.dash ?? selected[0]?.style.dash ?? style.dash;
   const fillOpacity = single?.style.fillOpacity ?? selected[0]?.style.fillOpacity ?? style.fillOpacity;
@@ -81,14 +85,23 @@ export function Inspector() {
   const extendLeft = lines.length > 0 && lines.some((l) => l.extendLeft);
   const extendRight = lines.length > 0 && lines.some((l) => l.extendRight);
 
-  const showFib = fibs.length > 0 || !hasSelection;
+  const showFib = fibs.length > 0 || (!hasSelection && tool !== 'smudge');
   const fibRatios = fibs[0]?.ratios ?? style.ratios;
-  const fillRelevant = !hasSelection || selected.some((s) => s.type === 'zone' || s.type === 'channel');
+  const fillRelevant = hasSelection
+    ? selected.some((s) => s.type === 'zone' || s.type === 'channel')
+    : tool !== 'smudge';
   const borderWidthRelevant =
     selected.some((s) => s.type === 'zone' || s.type === 'channel') ||
     (!hasSelection && (tool === 'zone' || tool === 'channel'));
-  const radiusRelevant = !hasSelection || selected.some((s) => s.type === 'marker');
-  const arrowRelevant = !hasSelection || lines.length > 0;
+  const brushRelevant =
+    selected.some((s) => s.type === 'smudge') || (!hasSelection && tool === 'smudge');
+  const dashRelevant = hasSelection
+    ? selected.some((s) => s.type !== 'smudge')
+    : tool !== 'smudge';
+  const radiusRelevant = hasSelection
+    ? selected.some((s) => s.type === 'marker')
+    : tool !== 'smudge';
+  const arrowRelevant = hasSelection ? lines.length > 0 : tool !== 'smudge';
 
   useEffect(() => {
     if (!argbEditing) setArgbText(formatArgb(color, alpha));
@@ -232,13 +245,13 @@ export function Inspector() {
         </label>
 
         <label className="field">
-          <span>{borderWidthRelevant ? '边框宽' : '线宽'}</span>
+          <span>{brushRelevant ? '笔刷' : borderWidthRelevant ? '边框宽' : '线宽'}</span>
           <div className="slider-row">
             <input
               type="range"
-              min={0}
-              max={6}
-              step={0.5}
+              min={brushRelevant ? 4 : 0}
+              max={brushRelevant ? 80 : 6}
+              step={brushRelevant ? 1 : 0.5}
               value={width}
               onChange={(e) => {
                 const next = Number(e.target.value);
@@ -246,18 +259,20 @@ export function Inspector() {
                 else setToolWidth(next);
               }}
             />
-            <span className="value">{width.toFixed(1)}</span>
+            <span className="value">{brushRelevant ? Math.round(width) : width.toFixed(1)}</span>
           </div>
         </label>
 
-        <label className="field">
-          <span>线型</span>
-          <select value={dash} onChange={(e) => setStyle({ dash: e.target.value as 'solid' | 'dash' | 'dot' })}>
-            <option value="solid">实线</option>
-            <option value="dash">虚线</option>
-            <option value="dot">点线</option>
-          </select>
-        </label>
+        {dashRelevant && (
+          <label className="field">
+            <span>线型</span>
+            <select value={dash} onChange={(e) => setStyle({ dash: e.target.value as 'solid' | 'dash' | 'dot' })}>
+              <option value="solid">实线</option>
+              <option value="dash">虚线</option>
+              <option value="dot">点线</option>
+            </select>
+          </label>
+        )}
 
         {fillRelevant && (
           <label className="field">

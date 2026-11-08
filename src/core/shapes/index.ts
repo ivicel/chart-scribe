@@ -3,6 +3,7 @@ import * as channel from './channel';
 import * as fib from './fib';
 import * as line from './line';
 import * as marker from './marker';
+import * as smudge from './smudge';
 import * as zone from './zone';
 
 export function drawShape(ctx: CanvasRenderingContext2D, shape: Shape, env: ShapeEnv): void {
@@ -24,6 +25,9 @@ export function drawShape(ctx: CanvasRenderingContext2D, shape: Shape, env: Shap
     case 'fib':
       fib.drawFib(ctx, shape, env);
       break;
+    case 'smudge':
+      smudge.drawSmudge(ctx, shape, env);
+      break;
   }
   ctx.restore();
 }
@@ -40,6 +44,8 @@ export function hitShape(shape: Shape, p: Point, env: ShapeEnv, tol: number): bo
       return marker.hitMarker(shape, p, env, tol);
     case 'fib':
       return fib.hitFib(shape, p, env, tol);
+    case 'smudge':
+      return smudge.hitSmudge(shape, p, env, tol);
   }
 }
 
@@ -55,6 +61,8 @@ export function shapeHandles(shape: Shape, env: ShapeEnv): Handle[] {
       return marker.markerHandles(shape);
     case 'fib':
       return fib.fibHandles(shape);
+    case 'smudge':
+      return smudge.smudgeHandles(shape);
   }
 }
 
@@ -70,6 +78,8 @@ export function shapeBounds(shape: Shape, env: ShapeEnv): Rect {
       return marker.markerBounds(shape, env);
     case 'fib':
       return fib.fibBounds(shape, env);
+    case 'smudge':
+      return smudge.smudgeBounds(shape, env);
   }
 }
 
@@ -85,6 +95,8 @@ export function translateShape(shape: Shape, dx: number, dy: number): Shape {
       return marker.translateMarker(shape, dx, dy);
     case 'fib':
       return fib.translateFib(shape, dx, dy);
+    case 'smudge':
+      return smudge.translateSmudge(shape, dx, dy);
   }
 }
 
@@ -100,5 +112,7 @@ export function moveShapeHandle(shape: Shape, handleId: string, p: Point): Shape
       return marker.moveMarkerHandle(shape, handleId, p);
     case 'fib':
       return fib.moveFibHandle(shape, handleId, p);
+    case 'smudge':
+      return smudge.moveSmudgeHandle(shape, handleId, p);
   }
 }

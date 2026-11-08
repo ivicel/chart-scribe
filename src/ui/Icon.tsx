@@ -8,6 +8,7 @@ export type IconName =
   | 'channel'
   | 'marker'
   | 'fib'
+  | 'smudge'
   | 'undo'
   | 'redo'
   | 'zoomIn'
@@ -71,6 +72,14 @@ export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
           <>
             <path d="M3 6h18M3 11h18M3 16h18" />
             <path d="M3 6l9 5-9 5" opacity="0.4" />
+          </>
+        );
+      case 'smudge':
+        return (
+          <>
+            <path d="M4 19c2.6 0 3.9-1.4 5.3-3.2l6.2-8.1 4.1 3.2-6.2 8.1C11.9 21.1 9.7 22 6.8 22H4z" />
+            <path d="M15.2 5.3l4.1 3.2" opacity="0.5" />
+            <path d="M4 19c1.4 0 2.5-.5 3.4-1.3" opacity="0.45" />
           </>
         );
       case 'undo':

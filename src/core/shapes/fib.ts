@@ -1,6 +1,6 @@
 import { distance, rectFromPoints, unionRect } from '../math';
 import type { FibShape, Handle, Point, Rect, ShapeEnv } from '../types';
-import { applyStroke, beginFill, drawChip, endFill } from './common';
+import { applyStroke, drawChip } from './common';
 
 export interface FibLevel {
   r: number;
@@ -51,12 +51,8 @@ export function drawFib(ctx: CanvasRenderingContext2D, shape: FibShape, env: Sha
   const right = rect.x + rect.w;
   const center = left + rect.w / 2;
 
-  // Fill only the measured range. No left/right borders around the tool.
-  beginFill(ctx, shape.style);
-  ctx.fillRect(left, rect.y, rect.w, rect.h);
-  endFill(ctx);
-
-  // Horizontal levels only; the tool has no vertical side rails. The style's
+  // No background fill and no left/right borders: only levels, leg and labels.
+  // Horizontal levels; the style's
   // dash pattern applies here (and to the leg), so the inspector is effective.
   ctx.save();
   applyStroke(ctx, shape.style, env, 1);

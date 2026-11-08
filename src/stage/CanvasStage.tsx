@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { draftToShape, finalizeDraft } from '../core/draft';
 import { hitHandle, hitTest, shapesInRect } from '../core/hit';
-import { angleSnap, rectFromPoints, squareCorner } from '../core/math';
+import { angleSnap, distance, rectFromPoints, squareCorner } from '../core/math';
 import {
   drawImage,
   drawImageBorder,
@@ -20,6 +20,7 @@ type Interaction =
   | { kind: 'pan'; startScreen: Point; startVp: Viewport }
   | { kind: 'create'; start: Point; moved: boolean }
   | { kind: 'hline'; moved: boolean }
+  | { kind: 'smudge' }
   | { kind: 'move'; start: Point; before: Snapshot; startShapes: Shape[]; ids: string[]; moved: boolean }
   | {
       kind: 'resize';
@@ -293,6 +294,13 @@ export function CanvasStage() {
         return;
       }
 
+      if (state.tool === 'smudge') {
+        draftRef.current = { tool: 'smudge', points: [doc] };
+        interactionRef.current = { kind: 'smudge' };
+        requestRender();
+        return;
+      }
+
       if (state.tool === 'hline') {
         draftRef.current = { tool: 'hline', y: doc.y };
         interactionRef.current = { kind: 'hline', moved: false };
@@ -405,6 +413,16 @@ export function CanvasStage() {
           );
           break;
         }
+        case 'smudge': {
+          const draft = draftRef.current;
+          if (draft && draft.tool === 'smudge') {
+            const last = draft.points[draft.points.length - 1];
+            if (!last || distance(last, doc) > 1.5 / state.viewport.scale) {
+              draftRef.current = { ...draft, points: [...draft.points, doc] };
+            }
+          }
+          break;
+        }
         case 'marquee': {
           interaction.current = doc;
           break;
@@ -430,7 +448,10 @@ export function CanvasStage() {
       const state = useEditor.getState();
       const interaction = interactionRef.current;
 
-      if (interaction.kind === 'create') {
+      if (interaction.kind === 'smudge') {
+        commitDraftShape();
+        interactionRef.current = { kind: 'none' };
+      } else if (interaction.kind === 'create') {
         if (interaction.moved) commitDraftShape();
         interactionRef.current = { kind: 'none' };
       } else if (interaction.kind === 'hline') {

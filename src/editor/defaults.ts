@@ -18,6 +18,7 @@ export const DEFAULT_STYLE: StyleDefaults = {
   fillOpacity: 0.12,
   fontSize: 13,
   radius: 12,
+  brushWidth: 24,
   arrow: false,
   ratios: [0.3, 0.5, 1, 2],
   zoneBorderWidth: 0,

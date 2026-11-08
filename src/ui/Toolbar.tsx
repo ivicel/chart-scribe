@@ -10,6 +10,7 @@ const TOOLS: { id: ToolId; label: string; icon: IconName; shortcut: string }[] =
   { id: 'channel', label: '通道', icon: 'channel', shortcut: 'C' },
   { id: 'marker', label: '序号', icon: 'marker', shortcut: 'N' },
   { id: 'fib', label: 'MM / Fib', icon: 'fib', shortcut: 'M' },
+  { id: 'smudge', label: '涂抹', icon: 'smudge', shortcut: 'B' },
 ];
 
 export function Toolbar({

@@ -5,6 +5,7 @@ import type {
   MarkerShape,
   Point,
   ShapeStyle,
+  SmudgeShape,
   ZoneShape,
 } from './types';
 
@@ -48,6 +49,15 @@ export function makeChannel(a: Point, b: Point, width: number, style: ShapeStyle
 
 export function makeMarker(at: Point, seq: number, style: ShapeStyle): MarkerShape {
   return { id: newId('mk'), type: 'marker', at, seq, style: copyStyle(style) };
+}
+
+export function makeSmudge(points: Point[], style: ShapeStyle): SmudgeShape {
+  return {
+    id: newId('sm'),
+    type: 'smudge',
+    points: points.map((p) => ({ x: p.x, y: p.y })),
+    style: copyStyle(style),
+  };
 }
 
 export function makeFib(

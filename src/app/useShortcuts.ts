@@ -84,6 +84,9 @@ export function useShortcuts(actions: FileActions) {
         case 'm':
           store.setTool('fib');
           break;
+        case 'b':
+          store.setTool('smudge');
+          break;
         case 'delete':
         case 'backspace':
           event.preventDefault();
