@@ -502,6 +502,17 @@ select:focus-visible {
   color: #ffffff;
 }
 
+.ratio-chip.is-fixed {
+  border-color: rgba(79, 156, 249, 0.16);
+  background: rgba(79, 156, 249, 0.08);
+}
+
+.ratio-chip.is-fixed .ratio-label {
+  padding-right: 8px;
+  cursor: default;
+  color: #9fb6d6;
+}
+
 .chip-x {
   border: 0;
   background: transparent;

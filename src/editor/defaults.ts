@@ -20,7 +20,7 @@ export const DEFAULT_STYLE: StyleDefaults = {
   radius: 12,
   brushWidth: 24,
   arrow: false,
-  ratios: [0.3, 0.5, 1, 2],
+  ratios: [0, 0.5, 1],
   zoneBorderWidth: 0,
   channelBorderWidth: 0,
 };
@@ -32,12 +32,13 @@ export interface RatioPreset {
 }
 
 export const RATIO_PRESETS: RatioPreset[] = [
-  { id: 'mm', label: 'MM 目标', ratios: [0.3, 0.5, 1, 2] },
+  { id: 'mm', label: 'MM 目标', ratios: [0, 0.5, 1] },
   { id: 'retrace', label: 'Fib 回撤', ratios: [0.382, 0.5, 0.618, 0.786] },
   { id: 'extension', label: 'Fib 扩展', ratios: [1, 1.272, 1.618, 2, 2.618] },
 ];
 
 const KEY = 'trading-pic.defaults.v3';
+const LEGACY_MM_RATIOS = [0.3, 0.5, 1, 2];
 /** Old keys plus the default width they used, so an untouched default can move to 1.0. */
 const LEGACY_KEYS: Array<[key: string, oldDefaultWidth: number]> = [
   ['trading-pic.defaults.v2', 1.5],
@@ -60,10 +61,15 @@ function baseDefaults(): StyleDefaults {
 function normalize(raw: string, oldDefaultWidth?: number): StyleDefaults | null {
   try {
     const parsed = JSON.parse(raw) as Partial<StyleDefaults>;
-    const ratios =
+    const savedRatios =
       Array.isArray(parsed.ratios) && parsed.ratios.length > 0
         ? parsed.ratios.filter((r): r is number => typeof r === 'number' && Number.isFinite(r))
         : [...DEFAULT_STYLE.ratios];
+    // The old MM preset was 30/50/100/200; move it to the new 0/50/100 default.
+    const isLegacyMm =
+      savedRatios.length === LEGACY_MM_RATIOS.length &&
+      savedRatios.every((r, i) => Math.abs(r - LEGACY_MM_RATIOS[i]!) < 1e-9);
+    const ratios = isLegacyMm ? [...DEFAULT_STYLE.ratios] : savedRatios;
     // Move the previous default width to 1.0 once; keep a user's custom value.
     const width =
       typeof parsed.width === 'number' && parsed.width !== oldDefaultWidth

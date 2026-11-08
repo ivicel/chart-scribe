@@ -49,11 +49,8 @@ export function drawFib(ctx: CanvasRenderingContext2D, shape: FibShape, env: Sha
   const fontPx = shape.style.fontSize * unit;
   const left = rect.x;
   const right = rect.x + rect.w;
-  const center = left + rect.w / 2;
 
-  // No background fill and no left/right borders: only levels, leg and labels.
-  // Horizontal levels; the style's
-  // dash pattern applies here (and to the leg), so the inspector is effective.
+  // No background fill, no side borders and no diagonal ruler: only levels and labels.
   ctx.save();
   applyStroke(ctx, shape.style, env, 1);
   for (const level of levels) {
@@ -64,45 +61,19 @@ export function drawFib(ctx: CanvasRenderingContext2D, shape: FibShape, env: Sha
   }
   ctx.restore();
 
-  // leg
-  if (shape.showLeg && distance(shape.a, shape.b) > 0.5) {
-    applyStroke(ctx, shape.style, env, 1);
-    ctx.beginPath();
-    ctx.moveTo(shape.a.x, shape.a.y);
-    ctx.lineTo(shape.b.x, shape.b.y);
-    ctx.stroke();
-  }
-
-  // anchor at the end of the leg
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(shape.b.x, shape.b.y, 3.5 * unit, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(8, 10, 14, 0.85)';
-  ctx.fill();
-  ctx.strokeStyle = shape.style.color;
-  ctx.lineWidth = Math.max(1, 1.2 / env.scale);
-  ctx.stroke();
-  ctx.restore();
-
-  // 0% sits at the start, 100% at the end; other percentages are centered inside.
+  // All percentages live on the right edge, inside the box.
   const placedYs: number[] = [];
-  const putLabel = (
-    text: string,
-    x: number,
-    align: 'left' | 'right' | 'center',
-    y: number,
-    force = false,
-  ) => {
+  const putLabel = (text: string, y: number, force = false) => {
     if (!force && placedYs.some((value) => Math.abs(value - y) < fontPx * 1.3)) return;
-    drawChip(ctx, text, x, y, align, shape.style.color, fontPx, unit);
+    drawChip(ctx, text, right - 6 * unit, y, 'right', shape.style.color, fontPx, unit);
     placedYs.push(y);
   };
 
-  putLabel('0%', left + 6 * unit, 'left', shape.a.y, true);
-  putLabel('100%', right - 6 * unit, 'right', shape.b.y, true);
+  putLabel('0%', shape.a.y, true);
+  putLabel('100%', shape.b.y, true);
   for (const level of levels) {
     if (Math.abs(level.r) < 1e-9 || Math.abs(level.r - 1) < 1e-9) continue;
-    putLabel(formatRatio(level.r), center, 'center', level.y);
+    putLabel(formatRatio(level.r), level.y);
   }
 
   if (shape.label) {

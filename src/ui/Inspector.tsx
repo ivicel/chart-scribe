@@ -23,7 +23,7 @@ const TOOL_HINTS: Record<ToolId, string> = {
   zone: '点击两个对角，或按住拖拽；Shift 约束为正方形。边框默认 0，选中后调“线宽”可加边框。',
   channel: '依次点击：起点 → 方向终点 → 宽度；第二点后先显示默认宽度背景，第三点调整。边框默认 0，选中后可加边框。',
   marker: '点击落点自动编号；删除后可点“重新编号”。',
-  fib: '按住从起点拖到终点，或点击起点再点击终点；0% 在起点、100% 在终点。选中后可拖动右侧圆点调整百分比，点击面板里的百分比可直接修改。',
+  fib: '按住从起点拖到终点，或点击起点再点击终点；0% 在起点、100% 在终点，标签在右侧，不画斜线。选中后可拖动右侧圆点调整百分比，点击面板里的百分比可直接修改。',
   smudge: '按住拖拽涂抹，覆盖图片上的文字；把颜色调成图表背景色最自然，笔刷大小可调。',
 };
 
@@ -116,7 +116,7 @@ export function Inspector() {
 
   const addRatio = () => {
     const percent = num(customRatio, Number.NaN);
-    if (!Number.isFinite(percent) || percent <= 0) return;
+    if (!Number.isFinite(percent) || percent < 0) return;
     const value = percent / 100;
     const next = Array.from(new Set([...fibRatios, value])).sort((a, b) => a - b);
     setRatios(next);
@@ -127,7 +127,7 @@ export function Inspector() {
     if (!editingRatio) return;
     const percent = num(editingRatio.value, Number.NaN);
     setEditingRatio(null);
-    if (!Number.isFinite(percent) || percent <= 0) return;
+    if (!Number.isFinite(percent) || percent < 0) return;
     const value = percent / 100;
     const next = Array.from(
       new Set(fibRatios.map((ratio, i) => (i === index ? value : ratio))),
@@ -366,7 +366,7 @@ export function Inspector() {
         <div className="panel">
           <div className="panel-title">MM / 斐波那契目标位</div>
           <div className="panel-hint">
-            百分比按“起点 0% → 终点 100%”计算；30%/50% 在区间中间，100% 在终点，200% 为翻倍延伸。点击百分比可修改，选中 MM 后可拖动右侧圆点调整。
+            百分比按“起点 0% → 终点 100%”计算；默认 0% / 50% / 100%，标签显示在右侧，不画斜线。点击百分比可修改，选中 MM 后可拖动右侧圆点调整。
           </div>
 
           <div className="chip-row">
@@ -412,6 +412,10 @@ export function Inspector() {
                     }
                   }}
                 />
+              ) : Math.abs(r) < 1e-9 || Math.abs(r - 1) < 1e-9 ? (
+                <div className="ratio-chip is-fixed" key={`${r}-${index}`} title="起点/终点固定百分比">
+                  <span className="ratio-label">{ratioText(r)}</span>
+                </div>
               ) : (
                 <div className="ratio-chip" key={`${r}-${index}`}>
                   <button

@@ -376,7 +376,7 @@ export const useEditor = create<EditorState>((set, get) => {
 
     setRatios: (ratios) => {
       const state = get();
-      const cleaned = ratios.filter((r) => Number.isFinite(r) && r !== 0);
+      const cleaned = ratios.filter((r) => Number.isFinite(r) && r >= 0);
       if (state.selection.length === 0) {
         const style = { ...state.style, ratios: cleaned };
         set({ style });

@@ -72,7 +72,7 @@ export function makeFib(
     a,
     b,
     ratios: [...ratios],
-    showLeg: true,
+    showLeg: false,
     style: copyStyle(style),
   };
 }

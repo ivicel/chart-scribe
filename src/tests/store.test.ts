@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { makeMarker, makeSmudge, makeZone } from '../core/factories';
+import { makeFib, makeMarker, makeSmudge, makeZone } from '../core/factories';
 import type { MarkerShape, Shape } from '../core/types';
 import { DEFAULT_STYLE } from '../editor/defaults';
 import { useEditor } from '../editor/store';
@@ -103,6 +103,14 @@ describe('editor store history', () => {
     useEditor.getState().undo();
     const original = useEditor.getState().shapes[0];
     expect(original && original.type === 'zone' ? original.a : null).toEqual({ x: 0, y: 0 });
+  });
+
+  it('keeps a 0% level in MM ratios', () => {
+    const fib = makeFib({ x: 0, y: 0 }, { x: 10, y: 10 }, [0.5], DEFAULT_STYLE);
+    useEditor.getState().addShape(fib);
+    useEditor.getState().setRatios([0, 0.5, 1]);
+    const updated = useEditor.getState().shapes[0];
+    expect(updated && updated.type === 'fib' ? updated.ratios : null).toEqual([0, 0.5, 1]);
   });
 
   it('keeps z-order when reordering', () => {

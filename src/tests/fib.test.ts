@@ -38,6 +38,13 @@ describe('fib / measured move box', () => {
     ]);
   });
 
+  it('defaults to 0/50/100 and does not draw the diagonal ruler', () => {
+    expect(DEFAULT_STYLE.ratios).toEqual([0, 0.5, 1]);
+    const fib = makeFib({ x: 0, y: 100 }, { x: 100, y: 200 }, DEFAULT_STYLE.ratios, style);
+    expect(fib.showLeg).toBe(false);
+    expect(fibDisplayLevels(fib).map((l) => l.r)).toEqual([0, 0.5, 1]);
+  });
+
   it('keeps the box bounds from the two corners and the levels', () => {
     const fib = makeFib({ x: 20, y: 200 }, { x: 120, y: 100 }, [0.5], style);
     expect(fibRect(fib)).toEqual({ x: 20, y: 100, w: 100, h: 100 });
