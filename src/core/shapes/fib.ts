@@ -1,6 +1,6 @@
 import { distance, rectFromPoints, unionRect } from '../math';
 import type { FibShape, Handle, Point, Rect, ShapeEnv } from '../types';
-import { applyStroke, drawChip } from './common';
+import { applyStroke, drawTextWithHalo } from './common';
 
 export interface FibLevel {
   r: number;
@@ -61,11 +61,12 @@ export function drawFib(ctx: CanvasRenderingContext2D, shape: FibShape, env: Sha
   }
   ctx.restore();
 
-  // All percentages live on the right edge, inside the box.
+  // All percentages sit just outside the right end of the lines, as plain text.
+  const labelX = right + 6 * unit;
   const placedYs: number[] = [];
   const putLabel = (text: string, y: number, force = false) => {
     if (!force && placedYs.some((value) => Math.abs(value - y) < fontPx * 1.3)) return;
-    drawChip(ctx, text, right - 6 * unit, y, 'right', shape.style.color, fontPx, unit);
+    drawTextWithHalo(ctx, text, labelX, y, shape.style.color, fontPx, 'left');
     placedYs.push(y);
   };
 
@@ -77,15 +78,14 @@ export function drawFib(ctx: CanvasRenderingContext2D, shape: FibShape, env: Sha
   }
 
   if (shape.label) {
-    drawChip(
+    drawTextWithHalo(
       ctx,
       shape.label,
       left + 6 * unit,
       rect.y + 6 * unit + fontPx * 0.5,
-      'left',
       shape.style.color,
       fontPx,
-      unit,
+      'left',
     );
   }
 }

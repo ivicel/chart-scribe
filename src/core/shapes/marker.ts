@@ -8,24 +8,17 @@ export function markerRadius(shape: MarkerShape, env: ShapeEnv): number {
 
 export function drawMarker(ctx: CanvasRenderingContext2D, shape: MarkerShape, env: ShapeEnv): void {
   const r = markerRadius(shape, env);
-  ctx.beginPath();
-  ctx.arc(shape.at.x, shape.at.y, r, 0, Math.PI * 2);
-  ctx.fillStyle = shape.style.color;
-  ctx.fill();
-  ctx.lineWidth = Math.max(1, 1.5 / env.scale);
-  ctx.strokeStyle = 'rgba(5, 7, 11, 0.55)';
-  ctx.stroke();
-
-  const text = String(shape.seq);
-  const digits = text.length;
-  const factor = digits >= 3 ? 0.62 : digits === 2 ? 0.8 : 0.95;
-  ctx.save();
-  ctx.font = `700 ${r * factor}px "Segoe UI", "Microsoft YaHei", system-ui, sans-serif`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#ffffff';
-  ctx.fillText(text, shape.at.x, shape.at.y + r * 0.02);
-  ctx.restore();
+  // The sequence is plain colored text: no circle and no chip background.
+  drawTextWithHalo(
+    ctx,
+    String(shape.seq),
+    shape.at.x,
+    shape.at.y,
+    shape.style.color,
+    Math.max(10, r * 1.4),
+    'center',
+    700,
+  );
 
   if (shape.note) {
     drawTextWithHalo(

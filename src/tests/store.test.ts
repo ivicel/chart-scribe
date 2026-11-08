@@ -10,7 +10,12 @@ function resetStore() {
     shapes: [],
     selection: [],
     tool: 'select',
-    style: { ...DEFAULT_STYLE, ratios: [...DEFAULT_STYLE.ratios] },
+    lastColorTool: 'line',
+    style: {
+      ...DEFAULT_STYLE,
+      ratios: [...DEFAULT_STYLE.ratios],
+      toolColors: { ...DEFAULT_STYLE.toolColors },
+    },
     viewport: { scale: 1, x: 0, y: 0 },
     viewSize: { w: 0, h: 0 },
     cursor: null,
@@ -178,12 +183,27 @@ describe('style coalescing', () => {
     expect(useEditor.getState().style.color).toBe('#3b82f6');
   });
 
-  it('keeps the last picked color as the default when a shape is selected', () => {
+  it('remembers a color for the selected shape type', () => {
     const zone = makeZone({ x: 0, y: 0 }, { x: 10, y: 10 }, DEFAULT_STYLE);
     useEditor.getState().addShape(zone);
     useEditor.getState().setStyle({ color: '#ef4444' });
     const state = useEditor.getState();
     expect(state.shapes[0]?.style.color).toBe('#ef4444');
-    expect(state.style.color).toBe('#ef4444');
+    expect(state.style.toolColors.zone).toBe('#ef4444');
+    // Picking the zone tool should now use the zone color, not the line color.
+    useEditor.getState().setTool('zone');
+    expect(useEditor.getState().style.color).toBe('#ef4444');
+  });
+
+  it('keeps colors independent per tool', () => {
+    useEditor.getState().setTool('line');
+    useEditor.getState().setStyle({ color: '#ef4444' });
+    useEditor.getState().setTool('zone');
+    expect(useEditor.getState().style.color).toBe('#22c55e');
+    useEditor.getState().setStyle({ color: '#3b82f6' });
+    useEditor.getState().setTool('line');
+    expect(useEditor.getState().style.color).toBe('#ef4444');
+    useEditor.getState().setTool('zone');
+    expect(useEditor.getState().style.color).toBe('#3b82f6');
   });
 });

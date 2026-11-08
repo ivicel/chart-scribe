@@ -1,4 +1,4 @@
-import type { StyleDefaults } from '../core/types';
+import type { DrawToolId, StyleDefaults } from '../core/types';
 
 export const PALETTE = [
   '#ef4444', // red
@@ -24,6 +24,15 @@ export const DEFAULT_STYLE: StyleDefaults = {
   ratios: [0, 0.5, 1],
   zoneBorderWidth: 0,
   channelBorderWidth: 0,
+  toolColors: {
+    line: '#22c55e',
+    hline: '#22c55e',
+    zone: '#22c55e',
+    channel: '#22c55e',
+    marker: '#22c55e',
+    fib: '#22c55e',
+    smudge: '#22c55e',
+  },
 };
 
 export interface RatioPreset {
@@ -56,7 +65,11 @@ function storage(): Storage | null {
 }
 
 function baseDefaults(): StyleDefaults {
-  return { ...DEFAULT_STYLE, ratios: [...DEFAULT_STYLE.ratios] };
+  return {
+    ...DEFAULT_STYLE,
+    ratios: [...DEFAULT_STYLE.ratios],
+    toolColors: { ...DEFAULT_STYLE.toolColors },
+  };
 }
 
 function normalize(raw: string, oldDefaultWidth?: number): StyleDefaults | null {
@@ -76,11 +89,23 @@ function normalize(raw: string, oldDefaultWidth?: number): StyleDefaults | null 
       typeof parsed.width === 'number' && parsed.width !== oldDefaultWidth
         ? parsed.width
         : DEFAULT_STYLE.width;
+    // Older saves had one global color: seed every tool with it.
+    const color = typeof parsed.color === 'string' ? parsed.color : DEFAULT_STYLE.color;
+    const savedColors = (parsed.toolColors ?? null) as Partial<Record<DrawToolId, string>> | null;
+    const toolColors: Record<DrawToolId, string> = {
+      ...DEFAULT_STYLE.toolColors,
+      ...(savedColors ?? {}),
+    };
+    for (const key of Object.keys(toolColors) as DrawToolId[]) {
+      if (!savedColors || typeof savedColors[key] !== 'string') toolColors[key] = color;
+    }
     return {
       ...DEFAULT_STYLE,
       ...parsed,
+      color,
       width,
       ratios,
+      toolColors,
     };
   } catch {
     return null;

@@ -94,6 +94,8 @@ export interface Viewport {
   y: number;
 }
 
+export type DrawToolId = 'line' | 'hline' | 'zone' | 'channel' | 'marker' | 'fib' | 'smudge';
+
 export interface StyleDefaults extends ShapeStyle {
   arrow: boolean;
   ratios: number[];
@@ -103,17 +105,11 @@ export interface StyleDefaults extends ShapeStyle {
   channelBorderWidth: number;
   /** brush diameter for new smudges, in du */
   brushWidth: number;
+  /** last picked color per drawing tool */
+  toolColors: Record<DrawToolId, string>;
 }
 
-export type ToolId =
-  | 'select'
-  | 'line'
-  | 'hline'
-  | 'zone'
-  | 'channel'
-  | 'marker'
-  | 'fib'
-  | 'smudge';
+export type ToolId = 'select' | DrawToolId;
 
 export interface ShapeEnv {
   /** document px per du */

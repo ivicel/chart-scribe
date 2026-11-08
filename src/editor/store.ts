@@ -3,6 +3,7 @@ import { makeMarker } from '../core/factories';
 import { newId } from '../core/factories';
 import { translateShape } from '../core/shapes';
 import type {
+  DrawToolId,
   ImageDoc,
   Point,
   Shape,
@@ -37,6 +38,7 @@ interface EditorState {
   shapes: Shape[];
   selection: string[];
   tool: ToolId;
+  lastColorTool: DrawToolId;
   style: StyleDefaults;
   viewport: Viewport;
   viewSize: Size;
@@ -97,6 +99,23 @@ function withStyle(shape: Shape, patch: Partial<ShapeStyle>): Shape {
   return { ...shape, style: { ...shape.style, ...patch } } as Shape;
 }
 
+function toolOfShape(shape: Shape): DrawToolId {
+  switch (shape.type) {
+    case 'line':
+      return shape.horizontal ? 'hline' : 'line';
+    case 'zone':
+      return 'zone';
+    case 'channel':
+      return 'channel';
+    case 'marker':
+      return 'marker';
+    case 'fib':
+      return 'fib';
+    case 'smudge':
+      return 'smudge';
+  }
+}
+
 let toastSeq = 0;
 
 export const useEditor = create<EditorState>((set, get) => {
@@ -141,6 +160,7 @@ export const useEditor = create<EditorState>((set, get) => {
     shapes: [],
     selection: [],
     tool: 'select',
+    lastColorTool: 'line',
     style: loadDefaults(),
     viewport: { scale: 1, x: 0, y: 0 },
     viewSize: { w: 0, h: 0 },
@@ -170,7 +190,19 @@ export const useEditor = create<EditorState>((set, get) => {
       });
     },
 
-    setTool: (tool) => set({ tool }),
+    setTool: (tool) => {
+      const state = get();
+      if (tool === 'select') {
+        set({ tool });
+        return;
+      }
+      const color = state.style.toolColors[tool] ?? state.style.color;
+      set({
+        tool,
+        lastColorTool: tool,
+        style: { ...state.style, color },
+      });
+    },
 
     setViewSize: (size) => {
       const previous = get().viewSize;
@@ -327,13 +359,33 @@ export const useEditor = create<EditorState>((set, get) => {
       const state = get();
       if (state.selection.length === 0) {
         const style = { ...state.style, ...patch };
+        if (patch.color) {
+          // No selection: remember the color for the active drawing tool.
+          const target = state.tool === 'select' ? state.lastColorTool : state.tool;
+          style.toolColors = { ...state.style.toolColors, [target]: patch.color };
+        }
         set({ style });
         saveDefaults(style);
         return;
       }
-      // Picking a color for an existing shape also becomes the default for new shapes.
-      const style = patch.color ? { ...state.style, color: patch.color } : state.style;
-      if (patch.color) saveDefaults(style);
+
+      let style = state.style;
+      if (patch.color) {
+        const toolColors = { ...state.style.toolColors };
+        const changedTools = new Set<DrawToolId>();
+        for (const shape of state.shapes) {
+          if (!state.selection.includes(shape.id)) continue;
+          const tool = toolOfShape(shape);
+          toolColors[tool] = patch.color;
+          changedTools.add(tool);
+        }
+        style = { ...state.style, toolColors };
+        // Only update the default for the active tool when that tool was recolored.
+        if (state.tool !== 'select' && changedTools.has(state.tool)) {
+          style.color = patch.color;
+        }
+        saveDefaults(style);
+      }
       beginCoalesced(snapshotOf(state));
       set({
         style,

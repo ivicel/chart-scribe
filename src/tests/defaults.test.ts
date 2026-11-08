@@ -37,6 +37,14 @@ describe('default style migration', () => {
     expect(loadDefaults().color).toBe('#ef4444');
   });
 
+  it('seeds every tool from a legacy global color', () => {
+    const legacy: Record<string, unknown> = { ...DEFAULT_STYLE, color: '#ef4444' };
+    delete legacy.toolColors;
+    installStorage({ 'trading-pic.defaults.v3': JSON.stringify(legacy) });
+    const loaded = loadDefaults();
+    expect(new Set(Object.values(loaded.toolColors))).toEqual(new Set(['#ef4444']));
+  });
+
   it('keeps a custom MM preset', () => {
     installStorage({
       'trading-pic.defaults.v3': JSON.stringify({
