@@ -47,10 +47,11 @@ export const RATIO_PRESETS: RatioPreset[] = [
   { id: 'extension', label: 'Fib 扩展', ratios: [1, 1.272, 1.618, 2, 2.618] },
 ];
 
-const KEY = 'trading-pic.defaults.v3';
+const KEY = 'chart-scribe.defaults.v3';
 const LEGACY_MM_RATIOS = [0.3, 0.5, 1, 2];
 /** Old keys plus the default width they used, so an untouched default can move to 1.0. */
-const LEGACY_KEYS: Array<[key: string, oldDefaultWidth: number]> = [
+const LEGACY_KEYS: Array<[key: string, oldDefaultWidth: number | undefined]> = [
+  ['trading-pic.defaults.v3', undefined],
   ['trading-pic.defaults.v2', 1.5],
   ['trading-pic.defaults.v1', 2],
 ];

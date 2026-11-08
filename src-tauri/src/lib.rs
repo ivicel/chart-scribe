@@ -45,5 +45,5 @@ pub fn run() {
             read_clipboard_image
         ])
         .run(tauri::generate_context!())
-        .expect("error while running trading-pic");
+        .expect("error while running chart-scribe");
 }

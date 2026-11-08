@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_STYLE, loadDefaults, saveDefaults } from '../editor/defaults';
 
-function installStorage(entries: Record<string, string>): void {
+function installStorage(entries: Record<string, string>): Map<string, string> {
   const data = new Map(Object.entries(entries));
   const storage = {
     get length() {
@@ -14,6 +14,7 @@ function installStorage(entries: Record<string, string>): void {
     setItem: (key: string, value: string) => data.set(key, value),
   };
   vi.stubGlobal('localStorage', storage);
+  return data;
 }
 
 afterEach(() => {
@@ -23,12 +24,23 @@ afterEach(() => {
 describe('default style migration', () => {
   it('moves the old MM preset to 0/50/100', () => {
     installStorage({
+      'chart-scribe.defaults.v3': JSON.stringify({
+        ...DEFAULT_STYLE,
+        ratios: [0.3, 0.5, 1, 2],
+      }),
+    });
+    expect(loadDefaults().ratios).toEqual([0, 0.5, 1]);
+  });
+
+  it('migrates the old trading-pic storage key', () => {
+    const data = installStorage({
       'trading-pic.defaults.v3': JSON.stringify({
         ...DEFAULT_STYLE,
         ratios: [0.3, 0.5, 1, 2],
       }),
     });
     expect(loadDefaults().ratios).toEqual([0, 0.5, 1]);
+    expect(data.has('chart-scribe.defaults.v3')).toBe(true);
   });
 
   it('persists the last picked color for the next launch', () => {
@@ -40,14 +52,14 @@ describe('default style migration', () => {
   it('seeds every tool from a legacy global color', () => {
     const legacy: Record<string, unknown> = { ...DEFAULT_STYLE, color: '#ef4444' };
     delete legacy.toolColors;
-    installStorage({ 'trading-pic.defaults.v3': JSON.stringify(legacy) });
+    installStorage({ 'chart-scribe.defaults.v3': JSON.stringify(legacy) });
     const loaded = loadDefaults();
     expect(new Set(Object.values(loaded.toolColors))).toEqual(new Set(['#ef4444']));
   });
 
   it('keeps a custom MM preset', () => {
     installStorage({
-      'trading-pic.defaults.v3': JSON.stringify({
+      'chart-scribe.defaults.v3': JSON.stringify({
         ...DEFAULT_STYLE,
         ratios: [0.382, 0.618],
       }),

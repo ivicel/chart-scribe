@@ -1,8 +1,8 @@
-# Trading Pic
+# ChartScribe · 图表手记
 
 用 Tauri + React + Canvas 2D 写的本地图表截图标注工具，面向价格行为（price action）学习：把 TradingView 截图拖进来，画结构、标序号、量目标，导出 PNG。
 
-![Trading Pic 界面（演示标注）](docs/screenshot.png)
+![ChartScribe · 图表手记 界面（演示标注）](docs/screenshot.png)
 
 ## 功能
 

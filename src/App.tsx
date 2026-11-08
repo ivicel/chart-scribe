@@ -37,7 +37,9 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    document.title = image ? `${image.name}${dirty ? ' *' : ''} — Trading Pic` : 'Trading Pic';
+    document.title = image
+      ? `${image.name}${dirty ? ' *' : ''} — ChartScribe · 图表手记`
+      : 'ChartScribe · 图表手记';
   }, [image, dirty]);
 
   return (

@@ -40,8 +40,9 @@ export function Toolbar({
   return (
     <header className="toolbar">
       <div className="brand">
-        <span className="brand-mark">TP</span>
-        <span className="brand-name">Trading Pic</span>
+        <span className="brand-mark">CS</span>
+        <span className="brand-name">ChartScribe</span>
+        <span className="brand-sub">· 图表手记</span>
       </div>
 
       <div className="toolbar-group" role="toolbar" aria-label="工具">

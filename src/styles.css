@@ -100,6 +100,12 @@ select:focus-visible {
   white-space: nowrap;
 }
 
+.brand-sub {
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
 .toolbar-group {
   display: flex;
   align-items: center;
@@ -772,7 +778,8 @@ kbd {
 }
 
 @media (max-width: 1040px) {
-  .brand-name {
+  .brand-name,
+  .brand-sub {
     display: none;
   }
 

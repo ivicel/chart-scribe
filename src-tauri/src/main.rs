@@ -1,5 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    trading_pic_lib::run()
+    chart_scribe_lib::run()
 }

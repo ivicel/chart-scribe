@@ -73,7 +73,7 @@ export const tauriPlatform: Platform = {
   async confirm(message, title) {
     const { ask } = await import('@tauri-apps/plugin-dialog');
     return ask(message, {
-      title: title ?? 'Trading Pic',
+      title: title ?? 'ChartScribe · 图表手记',
       kind: 'warning',
       okLabel: '继续',
       cancelLabel: '取消',

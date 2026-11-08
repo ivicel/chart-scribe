@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 if (process.platform !== 'win32') process.exit(0);
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const candidates = [root, path.join(root, 'src-tauri', 'target', 'debug', 'trading-pic.exe')];
+const candidates = [root, path.join(root, 'src-tauri', 'target', 'debug', 'chart-scribe.exe')];
 
 function isLowIntegrity(target) {
   try {
