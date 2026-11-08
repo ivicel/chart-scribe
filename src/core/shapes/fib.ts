@@ -142,10 +142,22 @@ export function hitFib(shape: FibShape, p: Point, _env: ShapeEnv, tol: number): 
 }
 
 export function fibHandles(shape: FibShape): Handle[] {
-  return [
+  const rect = fibRect(shape);
+  const right = rect.x + rect.w;
+  const dy = shape.b.y - shape.a.y;
+  const handles: Handle[] = [
     { id: 'a', point: shape.a, cursor: 'crosshair' },
     { id: 'b', point: shape.b, cursor: 'crosshair' },
   ];
+  shape.ratios.forEach((ratio, index) => {
+    if (Math.abs(ratio) < 1e-9 || Math.abs(ratio - 1) < 1e-9) return;
+    handles.push({
+      id: `r:${index}`,
+      point: { x: right, y: shape.a.y + ratio * dy },
+      cursor: 'ns-resize',
+    });
+  });
+  return handles;
 }
 
 export function fibBounds(shape: FibShape, _env: ShapeEnv): Rect {
@@ -168,5 +180,15 @@ export function translateFib(shape: FibShape, dx: number, dy: number): FibShape 
 export function moveFibHandle(shape: FibShape, handleId: string, p: Point): FibShape {
   if (handleId === 'a') return { ...shape, a: p };
   if (handleId === 'b') return { ...shape, b: p };
+  if (handleId.startsWith('r:')) {
+    const index = Number(handleId.slice(2));
+    const dy = shape.b.y - shape.a.y;
+    if (!Number.isInteger(index) || index < 0 || index >= shape.ratios.length) return shape;
+    if (Math.abs(dy) < 0.5) return shape;
+    const ratio = Math.min(10, Math.max(0.01, (p.y - shape.a.y) / dy));
+    const ratios = shape.ratios.slice();
+    ratios[index] = Number(ratio.toFixed(4));
+    return { ...shape, ratios };
+  }
   return shape;
 }

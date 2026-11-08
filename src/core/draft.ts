@@ -23,7 +23,13 @@ export function draftToShape(draft: Draft, defaults: StyleDefaults, env: ShapeEn
       if (!p0) return null;
       if (!p1) return makeLine(p0, draft.current, defaults, {});
       const width = dot(sub(draft.current, p0), channelNormalBetween(p0, p1));
-      return makeChannel(p0, p1, width, { ...defaults, width: defaults.channelBorderWidth });
+      // After the second point there is no width yet: show a zone-like
+      // background with the default width instead of collapsing to a line.
+      const previewWidth = Math.abs(width) < 1 ? 60 * env.unit : width;
+      return makeChannel(p0, p1, previewWidth, {
+        ...defaults,
+        width: defaults.channelBorderWidth,
+      });
     }
     case 'fib':
       return makeFib(draft.start, draft.current, defaults.ratios, defaults);
@@ -55,8 +61,9 @@ export function finalizeDraft(
       const [p0, p1, p2] = draft.points;
       if (!p0 || !p1) return null;
       const n = channelNormalBetween(p0, p1);
-      const width = p2 ? dot(sub(p2, p0), n) : 60 * env.unit;
-      if (Math.abs(width) < 0.5) return null;
+      const rawWidth = p2 ? dot(sub(p2, p0), n) : 60 * env.unit;
+      // A click on the baseline accepts the same default width shown in the preview.
+      const width = Math.abs(rawWidth) < 0.5 ? 60 * env.unit : rawWidth;
       const shape: ChannelShape = makeChannel(p0, p1, width, {
         ...defaults,
         width: defaults.channelBorderWidth,

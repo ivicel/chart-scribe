@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react';
 import { draftToShape, finalizeDraft } from '../core/draft';
-import { makeLine } from '../core/factories';
 import { hitHandle, hitTest, shapesInRect } from '../core/hit';
 import { angleSnap, rectFromPoints, squareCorner } from '../core/math';
 import {
@@ -131,14 +130,6 @@ export function CanvasStage() {
       if (draft) {
         const preview = draftToShape(draft, state.style, env);
         if (preview) drawPreviewShape(ctx, preview, env);
-        // While placing the channel width the band can be zero-width and the
-        // border may be 0; keep the first-second-point baseline visible.
-        if (draft.tool === 'channel' && draft.points.length === 2) {
-          const [p0, p1] = draft.points;
-          if (p0 && p1) {
-            drawPreviewShape(ctx, makeLine(p0, p1, { ...state.style, dash: 'solid' }, {}), env);
-          }
-        }
       }
       ctx.restore();
 

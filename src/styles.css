@@ -477,22 +477,57 @@ select:focus-visible {
 
 .ratio-chip {
   display: inline-flex;
-  align-items: center;
-  gap: 4px;
+  align-items: stretch;
   height: 24px;
-  padding: 0 8px;
   border-radius: 999px;
   border: 1px solid rgba(79, 156, 249, 0.28);
   background: var(--accent-dim);
   color: #cfe4ff;
   font-size: 11px;
-  cursor: pointer;
+  overflow: hidden;
   font-variant-numeric: tabular-nums;
 }
 
+.ratio-label {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  padding: 0 4px 0 8px;
+  font: inherit;
+  cursor: text;
+  font-variant-numeric: tabular-nums;
+}
+
+.ratio-label:hover {
+  color: #ffffff;
+}
+
 .chip-x {
+  border: 0;
+  background: transparent;
   color: var(--muted);
-  font-size: 10px;
+  width: 20px;
+  padding: 0;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.chip-x:hover {
+  color: #ef4444;
+}
+
+.ratio-input {
+  width: 66px;
+  height: 24px;
+  box-sizing: border-box;
+  padding: 0 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(79, 156, 249, 0.6);
+  background: #0d1119;
+  color: var(--text);
+  font-size: 11px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 
 .inline-add {

@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { draftToShape } from '../core/draft';
+import { draftToShape, finalizeDraft } from '../core/draft';
 import { makeFib, makeZone } from '../core/factories';
 import {
   fibBounds,
   fibDisplayLevels,
+  fibHandles,
   fibLevels,
   fibRect,
   formatRatio,
   hitFib,
+  moveFibHandle,
   translateFib,
 } from '../core/shapes/fib';
 import type { ChannelShape, ShapeEnv, ZoneShape } from '../core/types';
@@ -65,6 +67,19 @@ describe('fib / measured move box', () => {
     expect(moved.a).toEqual({ x: 10, y: 180 });
     expect(moved.b).toEqual({ x: 110, y: 80 });
   });
+
+  it('exposes draggable handles for configurable levels', () => {
+    const fib = makeFib({ x: 0, y: 200 }, { x: 100, y: 100 }, [0.3, 1, 2], style);
+    expect(fibHandles(fib).map((h) => h.id)).toEqual(['a', 'b', 'r:0', 'r:2']);
+  });
+
+  it('dragging a level handle changes that percentage', () => {
+    const fib = makeFib({ x: 0, y: 200 }, { x: 100, y: 100 }, [0.3, 0.5], style);
+    const moved = moveFibHandle(fib, 'r:0', { x: 100, y: 180 });
+    expect(moved.ratios[0]).toBeCloseTo(0.2, 4);
+    const clamped = moveFibHandle(fib, 'r:0', { x: 100, y: 300 });
+    expect(clamped.ratios[0]).toBe(0.01);
+  });
 });
 
 describe('zone / channel defaults', () => {
@@ -97,6 +112,41 @@ describe('zone / channel defaults', () => {
       env,
     ) as ChannelShape;
     expect(channel.style.width).toBe(0);
+  });
+
+  it('shows a default-width background after the second point', () => {
+    const channel = draftToShape(
+      {
+        tool: 'channel',
+        points: [
+          { x: 0, y: 100 },
+          { x: 120, y: 100 },
+        ],
+        current: { x: 120, y: 100 },
+      },
+      DEFAULT_STYLE,
+      env,
+    ) as ChannelShape;
+    expect(channel.width).toBe(60);
+    expect(channel.style.width).toBe(0);
+  });
+
+  it('commits the default width when the third click is on the baseline', () => {
+    const channel = finalizeDraft(
+      {
+        tool: 'channel',
+        points: [
+          { x: 0, y: 100 },
+          { x: 120, y: 100 },
+          { x: 120, y: 100 },
+        ],
+        current: { x: 120, y: 100 },
+      },
+      DEFAULT_STYLE,
+      env,
+      2,
+    ) as ChannelShape;
+    expect(channel.width).toBe(60);
   });
 
   it('keeps independent styles', () => {
