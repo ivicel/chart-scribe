@@ -1,13 +1,14 @@
 import type { StyleDefaults } from '../core/types';
 
 export const PALETTE = [
-  '#22c55e',
-  '#ef4444',
-  '#3b82f6',
-  '#f59e0b',
-  '#a855f7',
-  '#e5e7eb',
-  '#14b8a6',
+  '#ef4444', // red
+  '#22c55e', // green
+  '#3b82f6', // blue
+  '#eab308', // yellow
+  '#f97316', // orange
+  '#a855f7', // purple
+  '#ffffff', // white
+  '#94a3b8', // gray
 ];
 
 export const DEFAULT_STYLE: StyleDefaults = {

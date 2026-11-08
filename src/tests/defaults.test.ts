@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_STYLE, loadDefaults } from '../editor/defaults';
+import { DEFAULT_STYLE, loadDefaults, saveDefaults } from '../editor/defaults';
 
 function installStorage(entries: Record<string, string>): void {
   const data = new Map(Object.entries(entries));
@@ -29,6 +29,12 @@ describe('default style migration', () => {
       }),
     });
     expect(loadDefaults().ratios).toEqual([0, 0.5, 1]);
+  });
+
+  it('persists the last picked color for the next launch', () => {
+    installStorage({});
+    saveDefaults({ ...DEFAULT_STYLE, color: '#ef4444' });
+    expect(loadDefaults().color).toBe('#ef4444');
   });
 
   it('keeps a custom MM preset', () => {

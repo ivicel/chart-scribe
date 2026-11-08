@@ -331,8 +331,12 @@ export const useEditor = create<EditorState>((set, get) => {
         saveDefaults(style);
         return;
       }
+      // Picking a color for an existing shape also becomes the default for new shapes.
+      const style = patch.color ? { ...state.style, color: patch.color } : state.style;
+      if (patch.color) saveDefaults(style);
       beginCoalesced(snapshotOf(state));
       set({
+        style,
         shapes: state.shapes.map((s) => (state.selection.includes(s.id) ? withStyle(s, patch) : s)),
         dirty: true,
       });

@@ -177,4 +177,13 @@ describe('style coalescing', () => {
     useEditor.getState().setStyle({ color: '#3b82f6' });
     expect(useEditor.getState().style.color).toBe('#3b82f6');
   });
+
+  it('keeps the last picked color as the default when a shape is selected', () => {
+    const zone = makeZone({ x: 0, y: 0 }, { x: 10, y: 10 }, DEFAULT_STYLE);
+    useEditor.getState().addShape(zone);
+    useEditor.getState().setStyle({ color: '#ef4444' });
+    const state = useEditor.getState();
+    expect(state.shapes[0]?.style.color).toBe('#ef4444');
+    expect(state.style.color).toBe('#ef4444');
+  });
 });
