@@ -17,7 +17,7 @@ export function drawMarker(ctx: CanvasRenderingContext2D, shape: MarkerShape, en
     shape.style.color,
     Math.max(10, r * 1.4),
     'center',
-    700,
+    500,
   );
 
   if (shape.note) {
@@ -37,8 +37,9 @@ export function hitMarker(shape: MarkerShape, p: Point, env: ShapeEnv, tol: numb
   return distance(shape.at, p) <= markerRadius(shape, env) + tol;
 }
 
-export function markerHandles(shape: MarkerShape): Handle[] {
-  return [{ id: 'at', point: shape.at, cursor: 'move' }];
+export function markerHandles(_shape: MarkerShape): Handle[] {
+  // No center handle: it used to cover the number text. Drag the marker itself to move it.
+  return [];
 }
 
 export function markerBounds(shape: MarkerShape, env: ShapeEnv): Rect {

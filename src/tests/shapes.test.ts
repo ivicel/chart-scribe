@@ -3,6 +3,7 @@ import { makeChannel, makeLine, makeMarker, makeZone } from '../core/factories';
 import { hitTest, hitHandle, shapesInRect } from '../core/hit';
 import { channelBounds, channelQuad, hitChannel } from '../core/shapes/channel';
 import { hitLine, lineHandles } from '../core/shapes/line';
+import { markerHandles } from '../core/shapes/marker';
 import { moveZoneHandle, zoneHandles } from '../core/shapes/zone';
 import { DEFAULT_STYLE } from '../editor/defaults';
 import type { ShapeEnv } from '../core/types';
@@ -70,6 +71,13 @@ describe('hit testing', () => {
     expect(ids).toContain(a.id);
     expect(ids).toContain(marker.id);
     expect(ids).not.toContain(b.id);
+  });
+});
+
+describe('marker', () => {
+  it('has no center handle covering the number', () => {
+    const marker = makeMarker({ x: 10, y: 10 }, 1, style);
+    expect(markerHandles(marker)).toEqual([]);
   });
 });
 

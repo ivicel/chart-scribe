@@ -62,20 +62,27 @@ export function drawFib(ctx: CanvasRenderingContext2D, shape: FibShape, env: Sha
   ctx.restore();
 
   // All percentages sit just outside the right end of the lines, as plain text.
+  // Stack labels when levels are close so every configured percentage stays visible.
   const labelX = right + 6 * unit;
-  const placedYs: number[] = [];
-  const putLabel = (text: string, y: number, force = false) => {
-    if (!force && placedYs.some((value) => Math.abs(value - y) < fontPx * 1.3)) return;
-    drawTextWithHalo(ctx, text, labelX, y, shape.style.color, fontPx, 'left');
-    placedYs.push(y);
-  };
-
-  putLabel('0%', shape.a.y, true);
-  putLabel('100%', shape.b.y, true);
+  const gap = fontPx * 1.45;
+  let lastLabelY = Number.NEGATIVE_INFINITY;
+  ctx.save();
+  ctx.strokeStyle = shape.style.color;
+  ctx.lineWidth = Math.max(0.8, shape.style.width * unit * 0.5);
+  ctx.setLineDash([]);
   for (const level of levels) {
-    if (Math.abs(level.r) < 1e-9 || Math.abs(level.r - 1) < 1e-9) continue;
-    putLabel(formatRatio(level.r), level.y);
+    let labelY = level.y;
+    if (labelY < lastLabelY + gap) labelY = lastLabelY + gap;
+    if (Math.abs(labelY - level.y) > 0.5) {
+      ctx.beginPath();
+      ctx.moveTo(right, level.y);
+      ctx.lineTo(labelX - 2 * unit, labelY);
+      ctx.stroke();
+    }
+    drawTextWithHalo(ctx, formatRatio(level.r), labelX, labelY, shape.style.color, fontPx, 'left', 400);
+    lastLabelY = labelY;
   }
+  ctx.restore();
 
   if (shape.label) {
     drawTextWithHalo(
@@ -86,6 +93,7 @@ export function drawFib(ctx: CanvasRenderingContext2D, shape: FibShape, env: Sha
       shape.style.color,
       fontPx,
       'left',
+      400,
     );
   }
 }
