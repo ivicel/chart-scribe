@@ -44,4 +44,6 @@ img.resize((128, 128), Image.LANCZOS).save(f'{out}/128x128.png', 'PNG')
 img.resize((32, 32), Image.LANCZOS).save(f'{out}/32x32.png', 'PNG')
 img.resize((64, 64), Image.LANCZOS).save(f'{out}/64x64.png', 'PNG')
 img.save(f'{out}/icon.ico', sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
+# macOS 的 icon.icns 由 Tauri CLI 生成（PIL 不写 icns）：
+#   npx tauri icon src-tauri/icons/icon.png
 print('icons written')

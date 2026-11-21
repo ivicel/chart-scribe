@@ -56,10 +56,32 @@ npm run dev          # 浏览器内开发（文件对话框退化为 <input type
 npm run tauri dev    # 桌面应用开发
 npm test             # 单元测试（几何 / Fib / 视口 / 历史 / 命中）
 npm run build        # 类型检查 + 前端构建
-npm run tauri build  # 打包 MSI / NSIS 安装包
+npm run tauri build  # 打包当前系统的安装包（Windows：NSIS + MSI）
+npm run version:set 0.2.0  # 手动同步各处的版本号
 ```
 
 所有标注数据只存在于内存中，按需求 **不做工程保存**：关闭或换图前若未导出会提示，导出成功后状态栏的未导出圆点熄灭。
+
+## 打包与发布
+
+推一个形如 `v0.1.0` 的 tag 就会触发 [.github/workflows/release.yml](.github/workflows/release.yml)，在 GitHub Actions 上编译三平台安装包并发布到 Releases：
+
+```bash
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+| 平台 | Runner | 产物 |
+| --- | --- | --- |
+| Windows x64 | `windows-latest` | `*-setup.exe`（NSIS）、`*.msi` |
+| macOS universal | `macos-latest` | `*.dmg`（Intel 与 Apple Silicon 通用） |
+| Linux x64 | `ubuntu-22.04` | `*.AppImage`、`*.deb` |
+
+- **版本号**：打包前会把 tag 里的版本（`v0.2.0` → `0.2.0`）写进 `package.json`、`package-lock.json`、`tauri.conf.json`、`Cargo.toml`、`Cargo.lock`，保证 tag 和安装包内的版本一致。本地发布前也可以自己跑 `npm run version:set 0.2.0` 再提交。
+- **测试门禁**：每次构建前先跑 `npm test`，测试失败不会产出安装包。
+- **手动验证**：Actions → Release → Run workflow。手动运行只构建、不发布，产物在该次运行的 Artifacts 里。
+- **未签名**：Windows 会触发 SmartScreen 提示；macOS 使用 ad-hoc 签名（[src-tauri/tauri.macos.conf.json](src-tauri/tauri.macos.conf.json) 的 `signingIdentity: "-"`），首次打开需右键 → 打开，或执行 `xattr -dr com.apple.quarantine /Applications/ChartScribe.app`。要正式分发再补 `APPLE_CERTIFICATE` / `APPLE_CERTIFICATE_PASSWORD` 等 secrets 和 Windows 代码签名证书（见 Tauri 的签名文档）。
+- **本地打包**：`npm run tauri build` 只出当前系统的包，也可以用 `-- --bundles nsis` 之类只出其中一种。
 
 ## 疑难排解
 
@@ -87,7 +109,8 @@ src/ui          工具栏、属性面板、状态栏、空状态、提示
 src/platform    Tauri / 浏览器 IO 适配（打开、粘贴、保存、拖放、关闭确认）
 src/tests       vitest 单元测试
 src-tauri       Tauri 2 外壳与 Rust 命令（读文件、写 PNG、读剪贴板位图）
-scripts         图标生成脚本
+scripts         图标生成、完整性检查、版本同步脚本
+.github/workflows  GitHub Actions：push tag 自动打包三平台安装包
 ```
 
 ### Rust 命令
