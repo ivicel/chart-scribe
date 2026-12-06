@@ -98,6 +98,8 @@ git push origin v0.1.0
 - 在远程桌面或受限环境下，若 WebView2 白屏，可尝试禁用 GPU：
   `set WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--disable-gpu --no-sandbox`
 - 图片超过 40MP 会自动等比缩小；2x 导出单边超过 16384px 时会提示改用 1x。
+- **macOS 打开 PNG 报“无法解码图片”**：macOS 的 WebView 是系统内置的 WKWebView，Safari 16.4 之前的版本不认识 `createImageBitmap` 的 `imageOrientation: 'from-image'` 参数（规范后来把 `none` 改名成了它），会直接抛 `TypeError`，于是正常 PNG 也被判成解码失败。现在解码会依次尝试「带方向参数的 `createImageBitmap` → `<img>` + canvas → 不带参数的 `createImageBitmap`」，不再受这个差异影响；装的是旧版安装包时请重新打包（`npm run tauri build`）。
+- 如果仍然报错，看提示括号里的真实格式：程序用文件头（magic bytes）判断类型，不受扩展名影响。提示“检测到 HEIC / TIFF / SVG”等就说明文件只是被改名为 `.png`，用「预览」导出成 PNG 再打开；提示里同时会带上底层错误原因，便于排查。
 
 ## 目录
 

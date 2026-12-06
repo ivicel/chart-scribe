@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { makeMarker } from '../core/factories';
 import { newId } from '../core/factories';
+import { releaseImage } from '../core/image';
 import { translateShape } from '../core/shapes';
 import type {
   DrawToolId,
@@ -175,7 +176,7 @@ export const useEditor = create<EditorState>((set, get) => {
     setImage: (image) => {
       const { viewSize, image: previous } = get();
       if (previous && previous.bitmap !== image.bitmap) {
-        previous.bitmap.close();
+        releaseImage(previous.bitmap);
       }
       set({
         image,

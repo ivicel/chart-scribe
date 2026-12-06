@@ -79,8 +79,15 @@ export interface SmudgeShape extends ShapeBase {
 
 export type Shape = LineShape | ZoneShape | ChannelShape | MarkerShape | FibShape | SmudgeShape;
 
+/**
+ * Decoded image ready to be drawn. `ImageBitmap` is preferred; canvas is the
+ * fallback for WebViews without a working `createImageBitmap`. Both are valid
+ * `CanvasImageSource`s.
+ */
+export type ImageSource = ImageBitmap | HTMLCanvasElement;
+
 export interface ImageDoc {
-  bitmap: ImageBitmap;
+  bitmap: ImageSource;
   width: number;
   height: number;
   name: string;
