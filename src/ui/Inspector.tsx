@@ -17,14 +17,14 @@ const TOOL_LABELS: Record<ToolId, string> = {
 };
 
 const TOOL_HINTS: Record<ToolId, string> = {
-  select: '拖动形状移动；拖动白色手柄改形状；Shift 点选多选；空白拖拽框选。',
-  line: '点击起点 → 移动鼠标 → 点击终点；也可以按住拖拽。Shift 吸附 0°/45°/90°。',
+  select: '拖动形状移动；拖动白色手柄改形状（按住 Shift 吸附 0°/45°/90°，区间角点保持正方形）；Shift 点选多选；空白拖拽框选。',
+  line: '点击起点 → 移动鼠标 → 点击终点；也可以按住拖拽。Shift 吸附 0°/45°/90°，画线和拖动端点时都生效。',
   hline: '点击或拖拽确定价格水平，水平线贯穿整幅图。',
-  zone: '点击两个对角，或按住拖拽；Shift 约束为正方形。边框默认 0，选中后调“线宽”可加边框。',
+  zone: '点击两个对角，或按住拖拽；Shift 约束为正方形（画新区间或拖动角点）。边框默认 0，选中后调“线宽”可加边框。',
   channel: '依次点击：起点 → 方向终点 → 宽度；第二点后先显示默认宽度背景，第三点调整。边框默认 0，选中后可加边框。',
   marker: '点击落点自动编号；删除后可点“重新编号”。',
   fib: '按住从起点拖到终点，或点击起点再点击终点；0% 在起点、100% 在终点，标签在右侧，不画斜线。选中后可拖动右侧圆点调整百分比，点击面板里的百分比可直接修改。',
-  smudge: '按住拖拽涂抹，覆盖图片上的文字；把颜色调成图表背景色最自然，笔刷大小可调。',
+  smudge: '按住拖拽框选，或点击两个角画一个矩形遮住图片上的文字/水印；把颜色调成图表背景色最自然，不透明度可调。',
 };
 
 function num(value: string, fallback: number): number {
@@ -74,9 +74,7 @@ export function Inspector() {
       ? style.zoneBorderWidth
       : !hasSelection && tool === 'channel'
         ? style.channelBorderWidth
-        : !hasSelection && tool === 'smudge'
-          ? style.brushWidth
-          : style.width;
+        : style.width;
   const width = single?.style.width ?? selected[0]?.style.width ?? defaultWidth;
   const dash = single?.style.dash ?? selected[0]?.style.dash ?? style.dash;
   const fillOpacity = single?.style.fillOpacity ?? selected[0]?.style.fillOpacity ?? style.fillOpacity;
@@ -93,8 +91,10 @@ export function Inspector() {
   const borderWidthRelevant =
     selected.some((s) => s.type === 'zone' || s.type === 'channel') ||
     (!hasSelection && (tool === 'zone' || tool === 'channel'));
-  const brushRelevant =
-    selected.some((s) => s.type === 'smudge') || (!hasSelection && tool === 'smudge');
+  // Smudge masks are plain fills; there is no line/brush width to adjust.
+  const smudgeOnly = hasSelection
+    ? selected.every((s) => s.type === 'smudge')
+    : tool === 'smudge';
   const dashRelevant = hasSelection
     ? selected.some((s) => s.type !== 'smudge')
     : tool !== 'smudge';
@@ -244,24 +244,26 @@ export function Inspector() {
           />
         </label>
 
-        <label className="field">
-          <span>{brushRelevant ? '笔刷' : borderWidthRelevant ? '边框宽' : '线宽'}</span>
-          <div className="slider-row">
-            <input
-              type="range"
-              min={brushRelevant ? 4 : 0}
-              max={brushRelevant ? 80 : 6}
-              step={brushRelevant ? 1 : 0.5}
-              value={width}
-              onChange={(e) => {
-                const next = Number(e.target.value);
-                if (hasSelection) setStyle({ width: next });
-                else setToolWidth(next);
-              }}
-            />
-            <span className="value">{brushRelevant ? Math.round(width) : width.toFixed(1)}</span>
-          </div>
-        </label>
+        {!smudgeOnly && (
+          <label className="field">
+            <span>{borderWidthRelevant ? '边框宽' : '线宽'}</span>
+            <div className="slider-row">
+              <input
+                type="range"
+                min={0}
+                max={6}
+                step={0.5}
+                value={width}
+                onChange={(e) => {
+                  const next = Number(e.target.value);
+                  if (hasSelection) setStyle({ width: next });
+                  else setToolWidth(next);
+                }}
+              />
+              <span className="value">{width.toFixed(1)}</span>
+            </div>
+          </label>
+        )}
 
         {dashRelevant && (
           <label className="field">

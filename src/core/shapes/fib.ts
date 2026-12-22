@@ -121,8 +121,8 @@ export function fibHandles(shape: FibShape): Handle[] {
   const right = rect.x + rect.w;
   const dy = shape.b.y - shape.a.y;
   const handles: Handle[] = [
-    { id: 'a', point: shape.a, cursor: 'crosshair' },
-    { id: 'b', point: shape.b, cursor: 'crosshair' },
+    { id: 'a', point: shape.a, cursor: 'pointer' },
+    { id: 'b', point: shape.b, cursor: 'pointer' },
   ];
   shape.ratios.forEach((ratio, index) => {
     if (Math.abs(ratio) < 1e-9 || Math.abs(ratio - 1) < 1e-9) return;

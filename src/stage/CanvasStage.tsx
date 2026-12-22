@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { draftToShape, finalizeDraft } from '../core/draft';
 import { hitHandle, hitTest, shapesInRect } from '../core/hit';
-import { angleSnap, distance, rectFromPoints, squareCorner } from '../core/math';
+import { angleSnap, rectFromPoints, squareCorner } from '../core/math';
 import {
   drawImage,
   drawImageBorder,
@@ -20,7 +20,6 @@ type Interaction =
   | { kind: 'pan'; startScreen: Point; startVp: Viewport }
   | { kind: 'create'; start: Point; moved: boolean }
   | { kind: 'hline'; moved: boolean }
-  | { kind: 'smudge' }
   | { kind: 'move'; start: Point; before: Snapshot; startShapes: Shape[]; ids: string[]; moved: boolean }
   | {
       kind: 'resize';
@@ -61,6 +60,7 @@ export function CanvasStage() {
   useEffect(() => {
     interactionRef.current = { kind: 'none' };
     draftRef.current = null;
+    if (fgRef.current) fgRef.current.style.cursor = tool === 'select' ? 'default' : 'crosshair';
     requestRef.current?.();
   }, [tool]);
 
@@ -294,13 +294,6 @@ export function CanvasStage() {
         return;
       }
 
-      if (state.tool === 'smudge') {
-        draftRef.current = { tool: 'smudge', points: [doc] };
-        interactionRef.current = { kind: 'smudge' };
-        requestRender();
-        return;
-      }
-
       if (state.tool === 'hline') {
         draftRef.current = { tool: 'hline', y: doc.y };
         interactionRef.current = { kind: 'hline', moved: false };
@@ -308,13 +301,13 @@ export function CanvasStage() {
         return;
       }
 
-      if (state.tool === 'line' || state.tool === 'zone' || state.tool === 'fib') {
+      if (state.tool === 'line' || state.tool === 'zone' || state.tool === 'fib' || state.tool === 'smudge') {
         const draft = draftRef.current;
-        if (draft && (draft.tool === 'line' || draft.tool === 'zone' || draft.tool === 'fib')) {
+        if (draft && (draft.tool === 'line' || draft.tool === 'zone' || draft.tool === 'fib' || draft.tool === 'smudge')) {
           const current =
             draft.tool === 'line' && e.shiftKey
               ? angleSnap(draft.start, doc)
-              : draft.tool === 'zone' && e.shiftKey
+              : (draft.tool === 'zone' || draft.tool === 'smudge') && e.shiftKey
                 ? squareCorner(draft.start, doc)
                 : doc;
           draftRef.current = { ...draft, current };
@@ -328,6 +321,8 @@ export function CanvasStage() {
           draftRef.current = { tool: 'line', start: doc, current: doc };
         } else if (state.tool === 'zone') {
           draftRef.current = { tool: 'zone', start: doc, current: doc };
+        } else if (state.tool === 'smudge') {
+          draftRef.current = { tool: 'smudge', start: doc, current: doc };
         } else {
           draftRef.current = { tool: 'fib', start: doc, current: doc };
         }
@@ -370,7 +365,7 @@ export function CanvasStage() {
           const draft = draftRef.current;
           if (draft && draft.tool === 'line') {
             draftRef.current = { ...draft, current: e.shiftKey ? angleSnap(interaction.start, doc) : doc };
-          } else if (draft && draft.tool === 'zone') {
+          } else if (draft && (draft.tool === 'zone' || draft.tool === 'smudge')) {
             draftRef.current = { ...draft, current: e.shiftKey ? squareCorner(interaction.start, doc) : doc };
           } else if (draft && draft.tool === 'fib') {
             draftRef.current = { ...draft, current: doc };
@@ -407,20 +402,10 @@ export function CanvasStage() {
           const base = interaction.startShapes.find((s) => s.id === interaction.shapeId);
           if (!base) break;
           interaction.moved = true;
-          const next = moveShapeHandle(base, interaction.handleId, doc);
+          const next = moveShapeHandle(base, interaction.handleId, doc, e.shiftKey);
           state.setShapes(
             interaction.startShapes.map((s) => (s.id === interaction.shapeId ? next : s)),
           );
-          break;
-        }
-        case 'smudge': {
-          const draft = draftRef.current;
-          if (draft && draft.tool === 'smudge') {
-            const last = draft.points[draft.points.length - 1];
-            if (!last || distance(last, doc) > 1.5 / state.viewport.scale) {
-              draftRef.current = { ...draft, points: [...draft.points, doc] };
-            }
-          }
           break;
         }
         case 'marquee': {
@@ -431,7 +416,7 @@ export function CanvasStage() {
           const draft = draftRef.current;
           if (draft && draft.tool === 'line') {
             draftRef.current = { ...draft, current: e.shiftKey ? angleSnap(draft.start, doc) : doc };
-          } else if (draft && draft.tool === 'zone') {
+          } else if (draft && (draft.tool === 'zone' || draft.tool === 'smudge')) {
             draftRef.current = { ...draft, current: e.shiftKey ? squareCorner(draft.start, doc) : doc };
           } else if (draft && (draft.tool === 'channel' || draft.tool === 'fib')) {
             draftRef.current = { ...draft, current: doc };
@@ -448,10 +433,7 @@ export function CanvasStage() {
       const state = useEditor.getState();
       const interaction = interactionRef.current;
 
-      if (interaction.kind === 'smudge') {
-        commitDraftShape();
-        interactionRef.current = { kind: 'none' };
-      } else if (interaction.kind === 'create') {
+      if (interaction.kind === 'create') {
         if (interaction.moved) commitDraftShape();
         interactionRef.current = { kind: 'none' };
       } else if (interaction.kind === 'hline') {
@@ -509,7 +491,10 @@ export function CanvasStage() {
     };
 
     const onContextMenu = (e: MouseEvent) => {
+      // Secondary click cancels the current draft and returns to the select tool.
       e.preventDefault();
+      cancelInteraction();
+      useEditor.getState().setTool('select');
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
@@ -529,6 +514,9 @@ export function CanvasStage() {
           e.stopPropagation();
           cancelInteraction();
         }
+        // Esc always returns to the select tool; when nothing was in progress the
+        // shortcut handler still clears the selection.
+        useEditor.getState().setTool('select');
         return;
       }
       if (e.key === 'Enter') {

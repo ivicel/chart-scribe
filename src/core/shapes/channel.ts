@@ -91,8 +91,8 @@ export function channelHandles(shape: ChannelShape): Handle[] {
   const n = channelNormal(shape);
   const mid = add(midpoint(shape.a, shape.b), mul(n, shape.width));
   return [
-    { id: 'a', point: shape.a, cursor: 'crosshair' },
-    { id: 'b', point: shape.b, cursor: 'crosshair' },
+    { id: 'a', point: shape.a, cursor: 'pointer' },
+    { id: 'b', point: shape.b, cursor: 'pointer' },
     { id: 'w', point: mid, cursor: 'ns-resize' },
   ];
 }

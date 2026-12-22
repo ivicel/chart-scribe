@@ -400,7 +400,6 @@ export const useEditor = create<EditorState>((set, get) => {
       const style = { ...state.style };
       if (state.tool === 'zone') style.zoneBorderWidth = value;
       else if (state.tool === 'channel') style.channelBorderWidth = value;
-      else if (state.tool === 'smudge') style.brushWidth = value;
       else style.width = value;
       set({ style });
       saveDefaults(style);

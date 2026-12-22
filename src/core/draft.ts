@@ -34,7 +34,7 @@ export function draftToShape(draft: Draft, defaults: StyleDefaults, env: ShapeEn
     case 'fib':
       return makeFib(draft.start, draft.current, defaults.ratios, defaults);
     case 'smudge':
-      return makeSmudge(draft.points, { ...defaults, width: defaults.brushWidth });
+      return makeSmudge(draft.start, draft.current, defaults);
   }
 }
 
@@ -78,8 +78,9 @@ export function finalizeDraft(
       return makeFib(draft.start, draft.current, defaults.ratios, defaults);
     }
     case 'smudge': {
-      if (draft.points.length === 0) return null;
-      return makeSmudge(draft.points, { ...defaults, width: defaults.brushWidth });
+      const r = rectFromPoints(draft.start, draft.current);
+      if (Math.max(r.w, r.h) < minSize) return null;
+      return makeSmudge(draft.start, draft.current, defaults);
     }
   }
 }

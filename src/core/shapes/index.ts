@@ -1,3 +1,4 @@
+import { angleSnap, squareCorner } from '../math';
 import type { Handle, Point, Rect, Shape, ShapeEnv } from '../types';
 import * as channel from './channel';
 import * as fib from './fib';
@@ -100,19 +101,55 @@ export function translateShape(shape: Shape, dx: number, dy: number): Shape {
   }
 }
 
-export function moveShapeHandle(shape: Shape, handleId: string, p: Point): Shape {
+/**
+ * Shift-constrained handle position, mirroring the creation constraints:
+ * two-point endpoints (line, channel baseline, fib) snap to 0°/45°/90° around
+ * the fixed endpoint; zone/smudge corners keep the box square around the
+ * opposite corner. Handle ids that carry no constraint return the raw point.
+ */
+function constrainedHandlePoint(shape: Shape, handleId: string, p: Point): Point {
   switch (shape.type) {
     case 'line':
-      return line.moveLineHandle(shape, handleId, p);
-    case 'zone':
-      return zone.moveZoneHandle(shape, handleId, p);
+      if (shape.horizontal) return p;
+      if (handleId === 'a') return angleSnap(shape.b, p);
+      if (handleId === 'b') return angleSnap(shape.a, p);
+      return p;
     case 'channel':
-      return channel.moveChannelHandle(shape, handleId, p);
-    case 'marker':
-      return marker.moveMarkerHandle(shape, handleId, p);
     case 'fib':
-      return fib.moveFibHandle(shape, handleId, p);
+      if (handleId === 'a') return angleSnap(shape.b, p);
+      if (handleId === 'b') return angleSnap(shape.a, p);
+      return p;
+    case 'zone':
+    case 'smudge': {
+      const r = shape.type === 'zone' ? zone.zoneRect(shape) : smudge.smudgeRect(shape);
+      const opposite: Record<string, Point> = {
+        nw: { x: r.x + r.w, y: r.y + r.h },
+        ne: { x: r.x, y: r.y + r.h },
+        sw: { x: r.x + r.w, y: r.y },
+        se: { x: r.x, y: r.y },
+      };
+      const fixed = opposite[handleId];
+      return fixed ? squareCorner(fixed, p) : p;
+    }
+    default:
+      return p;
+  }
+}
+
+export function moveShapeHandle(shape: Shape, handleId: string, p: Point, snap = false): Shape {
+  const target = snap ? constrainedHandlePoint(shape, handleId, p) : p;
+  switch (shape.type) {
+    case 'line':
+      return line.moveLineHandle(shape, handleId, target);
+    case 'zone':
+      return zone.moveZoneHandle(shape, handleId, target);
+    case 'channel':
+      return channel.moveChannelHandle(shape, handleId, target);
+    case 'marker':
+      return marker.moveMarkerHandle(shape, handleId, target);
+    case 'fib':
+      return fib.moveFibHandle(shape, handleId, target);
     case 'smudge':
-      return smudge.moveSmudgeHandle(shape, handleId, p);
+      return smudge.moveSmudgeHandle(shape, handleId, target);
   }
 }

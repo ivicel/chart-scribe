@@ -50,7 +50,7 @@ describe('editor store history', () => {
 
   it('keeps smudge masks below annotations', () => {
     const zone = makeZone({ x: 0, y: 0 }, { x: 10, y: 10 }, DEFAULT_STYLE);
-    const smudge = makeSmudge([{ x: 2, y: 2 }], DEFAULT_STYLE);
+    const smudge = makeSmudge({ x: 2, y: 2 }, { x: 30, y: 30 }, DEFAULT_STYLE);
     useEditor.getState().addShape(zone);
     useEditor.getState().addShape(smudge);
     expect(useEditor.getState().shapes.map((s) => s.type)).toEqual(['smudge', 'zone']);
@@ -58,7 +58,7 @@ describe('editor store history', () => {
 
   it('keeps duplicated smudges below annotations', () => {
     const zone = makeZone({ x: 0, y: 0 }, { x: 10, y: 10 }, DEFAULT_STYLE);
-    const smudge = makeSmudge([{ x: 2, y: 2 }], DEFAULT_STYLE);
+    const smudge = makeSmudge({ x: 2, y: 2 }, { x: 30, y: 30 }, DEFAULT_STYLE);
     useEditor.getState().addShape(zone);
     useEditor.getState().addShape(smudge);
     useEditor.getState().duplicateSelection();

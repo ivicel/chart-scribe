@@ -1,4 +1,4 @@
-import type { ShapeEnv, ShapeStyle } from '../types';
+import type { Handle, Point, Rect, ShapeEnv, ShapeStyle } from '../types';
 
 export const FONT_FAMILY = '"Segoe UI", "Microsoft YaHei", system-ui, -apple-system, sans-serif';
 
@@ -114,4 +114,49 @@ export function drawArrowHead(
   ctx.closePath();
   ctx.fillStyle = color;
   ctx.fill();
+}
+
+/** Eight handles around a rectangle: four corners plus four edge midpoints. */
+export function rectHandles(rect: Rect): Handle[] {
+  const x0 = rect.x;
+  const y0 = rect.y;
+  const x1 = rect.x + rect.w;
+  const y1 = rect.y + rect.h;
+  const cx = (x0 + x1) / 2;
+  const cy = (y0 + y1) / 2;
+  return [
+    { id: 'nw', point: { x: x0, y: y0 }, cursor: 'nwse-resize' },
+    { id: 'n', point: { x: cx, y: y0 }, cursor: 'ns-resize' },
+    { id: 'ne', point: { x: x1, y: y0 }, cursor: 'nesw-resize' },
+    { id: 'e', point: { x: x1, y: cy }, cursor: 'ew-resize' },
+    { id: 'se', point: { x: x1, y: y1 }, cursor: 'nwse-resize' },
+    { id: 's', point: { x: cx, y: y1 }, cursor: 'ns-resize' },
+    { id: 'sw', point: { x: x0, y: y1 }, cursor: 'nesw-resize' },
+    { id: 'w', point: { x: x0, y: cy }, cursor: 'ew-resize' },
+  ];
+}
+
+/**
+ * Move the side(s) named by a rect handle id to `p`, enforcing a minimum size.
+ * Returns the two stored corners (kept in the same orientation as the rect).
+ */
+export function dragRectHandle(rect: Rect, handleId: string, p: Point): [Point, Point] {
+  let x0 = rect.x;
+  let y0 = rect.y;
+  let x1 = rect.x + rect.w;
+  let y1 = rect.y + rect.h;
+
+  if (handleId.includes('w')) x0 = p.x;
+  if (handleId.includes('e')) x1 = p.x;
+  if (handleId.includes('n')) y0 = p.y;
+  if (handleId.includes('s')) y1 = p.y;
+
+  const minSize = 1;
+  if (Math.abs(x1 - x0) < minSize) x1 = x0 + minSize;
+  if (Math.abs(y1 - y0) < minSize) y1 = y0 + minSize;
+
+  return [
+    { x: x0, y: y0 },
+    { x: x1, y: y1 },
+  ];
 }

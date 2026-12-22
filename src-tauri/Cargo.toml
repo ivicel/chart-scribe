@@ -1,6 +1,6 @@
 [package]
 name = "chart-scribe"
-version = "0.1.1"
+version = "0.1.2"
 description = "Price action chart screenshot annotation tool"
 authors = ["ivicel"]
 edition = "2021"

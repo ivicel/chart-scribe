@@ -71,10 +71,11 @@ export interface FibShape extends ShapeBase {
   showLeg: boolean;
 }
 
-/** Freehand covering brush. Painted below annotations to hide image text. */
+/** Rectangular covering mask. Painted below annotations to hide image text. */
 export interface SmudgeShape extends ShapeBase {
   type: 'smudge';
-  points: Point[];
+  a: Point;
+  b: Point;
 }
 
 export type Shape = LineShape | ZoneShape | ChannelShape | MarkerShape | FibShape | SmudgeShape;
@@ -110,8 +111,6 @@ export interface StyleDefaults extends ShapeStyle {
   zoneBorderWidth: number;
   /** border width for new channels; 0 means fill only */
   channelBorderWidth: number;
-  /** brush diameter for new smudges, in du */
-  brushWidth: number;
   /** last picked color per drawing tool */
   toolColors: Record<DrawToolId, string>;
 }
@@ -139,4 +138,4 @@ export type Draft =
   | { tool: 'zone'; start: Point; current: Point }
   | { tool: 'channel'; points: Point[]; current: Point }
   | { tool: 'fib'; start: Point; current: Point }
-  | { tool: 'smudge'; points: Point[] };
+  | { tool: 'smudge'; start: Point; current: Point };

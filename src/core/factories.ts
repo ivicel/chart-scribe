@@ -51,11 +51,12 @@ export function makeMarker(at: Point, seq: number, style: ShapeStyle): MarkerSha
   return { id: newId('mk'), type: 'marker', at, seq, style: copyStyle(style) };
 }
 
-export function makeSmudge(points: Point[], style: ShapeStyle): SmudgeShape {
+export function makeSmudge(a: Point, b: Point, style: ShapeStyle): SmudgeShape {
   return {
     id: newId('sm'),
     type: 'smudge',
-    points: points.map((p) => ({ x: p.x, y: p.y })),
+    a,
+    b,
     style: copyStyle(style),
   };
 }
