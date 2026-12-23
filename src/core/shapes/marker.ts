@@ -1,6 +1,6 @@
 import { distance } from '../math';
 import type { Handle, MarkerShape, Point, Rect, ShapeEnv } from '../types';
-import { drawTextWithHalo } from './common';
+import { drawText } from './common';
 
 export function markerRadius(shape: MarkerShape, env: ShapeEnv): number {
   return Math.max(4, shape.style.radius * env.unit);
@@ -8,8 +8,8 @@ export function markerRadius(shape: MarkerShape, env: ShapeEnv): number {
 
 export function drawMarker(ctx: CanvasRenderingContext2D, shape: MarkerShape, env: ShapeEnv): void {
   const r = markerRadius(shape, env);
-  // The sequence is plain colored text: no circle and no chip background.
-  drawTextWithHalo(
+  // The sequence is plain colored text: no circle, no chip background and no outline.
+  drawText(
     ctx,
     String(shape.seq),
     shape.at.x,
@@ -21,7 +21,7 @@ export function drawMarker(ctx: CanvasRenderingContext2D, shape: MarkerShape, en
   );
 
   if (shape.note) {
-    drawTextWithHalo(
+    drawText(
       ctx,
       shape.note,
       shape.at.x + r + 6 * env.unit,

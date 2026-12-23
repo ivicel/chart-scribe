@@ -18,6 +18,7 @@ export type IconName =
   | 'export'
   | 'trash'
   | 'copy'
+  | 'paste'
   | 'up'
   | 'down'
   | 'image'
@@ -141,6 +142,14 @@ export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
           <>
             <rect x="9" y="9" width="11" height="11" rx="1.5" />
             <path d="M15 9V4H4v11h5" />
+          </>
+        );
+      case 'paste':
+        return (
+          <>
+            <path d="M9 5H6.5A1.5 1.5 0 005 6.5v13A1.5 1.5 0 006.5 21h11a1.5 1.5 0 001.5-1.5v-13A1.5 1.5 0 0017.5 5H15" />
+            <rect x="9" y="3" width="6" height="4" rx="1" />
+            <path d="M9 12h6M9 16h4" />
           </>
         );
       case 'up':

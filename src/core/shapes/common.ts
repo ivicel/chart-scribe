@@ -88,6 +88,26 @@ export function drawTextWithHalo(
   ctx.restore();
 }
 
+/** Plain filled text with no outline/halo. */
+export function drawText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  color: string,
+  fontPx: number,
+  align: CanvasTextAlign = 'left',
+  weight = 600,
+): void {
+  ctx.save();
+  ctx.font = `${weight} ${fontPx}px ${FONT_FAMILY}`;
+  ctx.textAlign = align;
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = color;
+  ctx.fillText(text, x, y);
+  ctx.restore();
+}
+
 export function drawArrowHead(
   ctx: CanvasRenderingContext2D,
   from: { x: number; y: number },

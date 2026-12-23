@@ -38,6 +38,8 @@ interface EditorState {
   image: ImageDoc | null;
   shapes: Shape[];
   selection: string[];
+  /** Shapes copied with Ctrl+C; pasted with Ctrl+V. Not part of history. */
+  clipboard: Shape[];
   tool: ToolId;
   lastColorTool: DrawToolId;
   style: StyleDefaults;
@@ -71,9 +73,14 @@ interface EditorState {
   setShapes: (shapes: Shape[]) => void;
   deleteSelection: () => void;
   duplicateSelection: () => void;
+  copySelection: () => void;
+  pasteClipboard: () => void;
   nudge: (dx: number, dy: number) => void;
   reorder: (direction: 'up' | 'down') => void;
-  renumberMarkers: () => void;
+  /** Restart numbering at this marker: it becomes 1, other existing numbers stay, next new marker is 2. */
+  resetMarkerNumbers: (id: string) => void;
+  /** Directly edit one marker's sequence number. Duplicates are allowed. */
+  setMarkerNumber: (id: string, seq: number) => void;
 
   setStyle: (patch: Partial<ShapeStyle>) => void;
   /** Set the default width of the active tool (zone/channel have their own border width). */
@@ -119,9 +126,47 @@ function toolOfShape(shape: Shape): DrawToolId {
 
 let toastSeq = 0;
 
+/** Shapes are plain JSON data, so a JSON round-trip is a safe deep copy everywhere. */
+function copyShape(shape: Shape): Shape {
+  return JSON.parse(JSON.stringify(shape)) as Shape;
+}
+
+/**
+ * Deep-copy shapes with fresh ids, a uniform offset and new marker numbers.
+ */
+function cloneShapes(
+  source: Shape[],
+  offset: number,
+  currentSeq: number,
+): { clones: Shape[]; markerSeq: number } {
+  let nextSeq = currentSeq;
+  const clones = source.map((shape) => {
+    const base = copyShape(shape);
+    base.id = newId('cp');
+    let clone = translateShape(base, offset, offset);
+    if (clone.type === 'marker') {
+      nextSeq += 1;
+      clone = { ...clone, seq: nextSeq };
+    }
+    return clone;
+  });
+  return { clones, markerSeq: nextSeq };
+}
+
+/**
+ * Insert clones while keeping smudge masks below annotated shapes.
+ */
+function withClonesBelowAnnotations(shapes: Shape[], clones: Shape[]): Shape[] {
+  const smudgeClones = clones.filter((s) => s.type === 'smudge');
+  const regularClones = clones.filter((s) => s.type !== 'smudge');
+  return [...smudgeClones, ...shapes, ...regularClones];
+}
+
 export const useEditor = create<EditorState>((set, get) => {
   let coalesced: Snapshot | null = null;
   let coalesceTimer: ReturnType<typeof setTimeout> | null = null;
+  /** How many times the current clipboard was pasted, to cascade repeated pastes. */
+  let pasteCount = 0;
 
   const push = (before: Snapshot) => {
     set((state) => ({
@@ -160,6 +205,7 @@ export const useEditor = create<EditorState>((set, get) => {
     image: null,
     shapes: [],
     selection: [],
+    clipboard: [],
     tool: 'select',
     lastColorTool: 'line',
     style: loadDefaults(),
@@ -178,10 +224,12 @@ export const useEditor = create<EditorState>((set, get) => {
       if (previous && previous.bitmap !== image.bitmap) {
         releaseImage(previous.bitmap);
       }
+      pasteCount = 0;
       set({
         image,
         shapes: [],
         selection: [],
+        clipboard: [],
         markerSeq: 0,
         dirty: false,
         past: [],
@@ -283,26 +331,39 @@ export const useEditor = create<EditorState>((set, get) => {
       const state = get();
       if (state.selection.length === 0) return;
       const unit = state.image ? state.image.width / 1000 : 1;
-      const offset = 12 * unit;
-      let nextSeq = state.markerSeq;
-      const clones: Shape[] = [];
-      for (const shape of state.shapes) {
-        if (!state.selection.includes(shape.id)) continue;
-        const base = { ...shape, id: newId('cp') } as Shape;
-        let clone = translateShape(base, offset, offset);
-        if (clone.type === 'marker') {
-          nextSeq += 1;
-          clone = { ...clone, seq: nextSeq };
-        }
-        clones.push(clone);
-      }
+      const source = state.shapes.filter((s) => state.selection.includes(s.id));
+      const { clones, markerSeq } = cloneShapes(source, 12 * unit, state.markerSeq);
       if (clones.length === 0) return;
-      // Copies of smudge masks also belong below annotations.
-      const smudgeClones = clones.filter((s) => s.type === 'smudge');
-      const regularClones = clones.filter((s) => s.type !== 'smudge');
       commit(snapshotOf(state), {
-        shapes: [...smudgeClones, ...state.shapes, ...regularClones],
-        markerSeq: nextSeq,
+        shapes: withClonesBelowAnnotations(state.shapes, clones),
+        markerSeq,
+        selection: clones.map((s) => s.id),
+      });
+    },
+
+    copySelection: () => {
+      const state = get();
+      const source = state.shapes.filter((s) => state.selection.includes(s.id));
+      if (source.length === 0) return;
+      pasteCount = 0;
+      set({ clipboard: source.map(copyShape) });
+      state.toast(`已复制 ${source.length} 个标注`, 'info');
+    },
+
+    pasteClipboard: () => {
+      const state = get();
+      if (!state.image || state.clipboard.length === 0) return;
+      pasteCount += 1;
+      const unit = state.image.width / 1000;
+      const { clones, markerSeq } = cloneShapes(
+        state.clipboard,
+        12 * unit * pasteCount,
+        state.markerSeq,
+      );
+      if (clones.length === 0) return;
+      commit(snapshotOf(state), {
+        shapes: withClonesBelowAnnotations(state.shapes, clones),
+        markerSeq,
         selection: clones.map((s) => s.id),
       });
     },
@@ -344,16 +405,33 @@ export const useEditor = create<EditorState>((set, get) => {
       commit(snapshotOf(state), { shapes });
     },
 
-    renumberMarkers: () => {
+    resetMarkerNumbers: (id) => {
       const state = get();
-      const markers = state.shapes.filter((s) => s.type === 'marker').sort((a, b) => a.seq - b.seq);
-      if (markers.length === 0) return;
-      const order = new Map<string, number>();
-      markers.forEach((marker, index) => order.set(marker.id, index + 1));
+      const target = state.shapes.find((s) => s.id === id);
+      if (!target || target.type !== 'marker') return;
+      if (target.seq === 1 && state.markerSeq === 1) return;
+      // Reset restarts the numbering: this marker becomes 1, every other
+      // existing number stays untouched, and new markers continue from 2.
       const shapes = state.shapes.map((s) =>
-        s.type === 'marker' ? { ...s, seq: order.get(s.id) ?? s.seq } : s,
+        s.id === id && s.type === 'marker' ? { ...s, seq: 1 } : s,
       );
-      commit(snapshotOf(state), { shapes, markerSeq: markers.length });
+      commit(snapshotOf(state), { shapes, markerSeq: 1 });
+    },
+
+    setMarkerNumber: (id, seq) => {
+      const state = get();
+      const value = Math.round(seq);
+      if (!Number.isFinite(seq) || value < 1) return;
+      const target = state.shapes.find((s) => s.id === id);
+      if (!target || target.type !== 'marker' || target.seq === value) return;
+      beginCoalesced(snapshotOf(state));
+      set({
+        shapes: state.shapes.map((s) =>
+          s.id === id && s.type === 'marker' ? { ...s, seq: value } : s,
+        ),
+        markerSeq: Math.max(state.markerSeq, value),
+        dirty: true,
+      });
     },
 
     setStyle: (patch) => {

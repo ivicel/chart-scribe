@@ -37,13 +37,19 @@ export function useShortcuts(actions: FileActions) {
             event.preventDefault();
             store.selectAll();
             return;
+          case 'c':
+            event.preventDefault();
+            store.copySelection();
+            return;
           case 'o':
             event.preventDefault();
             void actions.open();
             return;
           case 'v':
             event.preventDefault();
-            void actions.paste();
+            // Shape clipboard wins; otherwise fall back to pasting a screenshot.
+            if (store.clipboard.length > 0) store.pasteClipboard();
+            else void actions.paste();
             return;
           case 'e':
             event.preventDefault();

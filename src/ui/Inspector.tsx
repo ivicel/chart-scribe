@@ -22,7 +22,7 @@ const TOOL_HINTS: Record<ToolId, string> = {
   hline: '点击或拖拽确定价格水平，水平线贯穿整幅图。',
   zone: '点击两个对角，或按住拖拽；Shift 约束为正方形（画新区间或拖动角点）。边框默认 0，选中后调“线宽”可加边框。',
   channel: '依次点击：起点 → 方向终点 → 宽度；第二点后先显示默认宽度背景，第三点调整。边框默认 0，选中后可加边框。',
-  marker: '点击落点自动编号；删除后可点“重新编号”。',
+  marker: '点击落点自动编号；选中后可在面板里直接改序号；“重置序号为 1”会把选中的序号设为 1，其他已有编号不变，之后新点的序号从 2 重新开始。',
   fib: '按住从起点拖到终点，或点击起点再点击终点；0% 在起点、100% 在终点，标签在右侧，不画斜线。选中后可拖动右侧圆点调整百分比，点击面板里的百分比可直接修改。',
   smudge: '按住拖拽框选，或点击两个角画一个矩形遮住图片上的文字/水印；把颜色调成图表背景色最自然，不透明度可调。',
 };
@@ -48,8 +48,12 @@ export function Inspector() {
   const setMarkerNote = useEditor((s) => s.setMarkerNote);
   const setRatios = useEditor((s) => s.setRatios);
   const setLineFlag = useEditor((s) => s.setLineFlag);
-  const renumberMarkers = useEditor((s) => s.renumberMarkers);
-  const duplicateSelection = useEditor((s) => s.duplicateSelection);
+  const setMarkerNumber = useEditor((s) => s.setMarkerNumber);
+  const resetMarkerNumbers = useEditor((s) => s.resetMarkerNumbers);
+  const clipboard = useEditor((s) => s.clipboard);
+  const canPaste = useEditor((s) => s.image !== null);
+  const copySelection = useEditor((s) => s.copySelection);
+  const pasteClipboard = useEditor((s) => s.pasteClipboard);
   const deleteSelection = useEditor((s) => s.deleteSelection);
   const reorder = useEditor((s) => s.reorder);
 
@@ -58,6 +62,8 @@ export function Inspector() {
   const cancelRatioEdit = useRef(false);
   const [argbText, setArgbText] = useState('');
   const [argbEditing, setArgbEditing] = useState(false);
+  const [seqText, setSeqText] = useState('');
+  const [seqEditing, setSeqEditing] = useState(false);
 
   const selected = shapes.filter((s) => selection.includes(s.id));
   const single = selected.length === 1 ? selected[0] : null;
@@ -65,7 +71,6 @@ export function Inspector() {
   const lines = selected.filter((s): s is LineShape => s.type === 'line');
   const fibs = selected.filter((s) => s.type === 'fib');
   const hasSelection = selected.length > 0;
-  const hasMarkers = shapes.some((s) => s.type === 'marker');
 
   const color = single?.style.color ?? selected[0]?.style.color ?? style.color;
   const alpha = single?.style.alpha ?? selected[0]?.style.alpha ?? style.alpha;
@@ -107,6 +112,10 @@ export function Inspector() {
     if (!argbEditing) setArgbText(formatArgb(color, alpha));
   }, [color, alpha, argbEditing]);
 
+  useEffect(() => {
+    if (!seqEditing) setSeqText(marker ? String(marker.seq) : '');
+  }, [marker, seqEditing]);
+
   const commitArgb = (value: string) => {
     setArgbText(value);
     const parsed = parseColor(value);
@@ -146,8 +155,23 @@ export function Inspector() {
         </div>
 
         <div className="button-row">
-          <button type="button" className="small-btn" onClick={duplicateSelection} disabled={!hasSelection}>
+          <button
+            type="button"
+            className="small-btn"
+            onClick={copySelection}
+            disabled={!hasSelection}
+            title="复制选中标注（Ctrl+C）"
+          >
             <Icon name="copy" size={15} /> 复制
+          </button>
+          <button
+            type="button"
+            className="small-btn"
+            onClick={pasteClipboard}
+            disabled={clipboard.length === 0 || !canPaste}
+            title={clipboard.length === 0 ? '先复制标注（Ctrl+C）' : '粘贴标注（Ctrl+V）'}
+          >
+            <Icon name="paste" size={15} /> 粘贴
           </button>
           <button type="button" className="small-btn" onClick={deleteSelection} disabled={!hasSelection}>
             <Icon name="trash" size={15} /> 删除
@@ -184,6 +208,55 @@ export function Inspector() {
           </label>
         )}
       </div>
+
+      {marker && (
+        <div className="panel">
+          <div className="panel-title">序号 #{marker.seq}</div>
+          <label className="field">
+            <span>序号</span>
+            <input
+              type="number"
+              min={1}
+              step={1}
+              value={seqEditing ? seqText : String(marker.seq)}
+              title="直接修改这个序号的数字；允许重复，点“重置序号”可重新排"
+              onFocus={() => {
+                setSeqEditing(true);
+                setSeqText(String(marker.seq));
+              }}
+              onChange={(e) => {
+                setSeqText(e.target.value);
+                const parsed = Number(e.target.value);
+                if (Number.isInteger(parsed) && parsed >= 1) setMarkerNumber(marker.id, parsed);
+              }}
+              onBlur={() => setSeqEditing(false)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === 'Escape') {
+                  e.preventDefault();
+                  (e.target as HTMLInputElement).blur();
+                }
+              }}
+            />
+          </label>
+          <label className="field">
+            <span>备注</span>
+            <input
+              type="text"
+              value={marker.note ?? ''}
+              placeholder="例如 H2 / ii / 突破"
+              onChange={(e) => setMarkerNote(e.target.value)}
+            />
+          </label>
+          <button
+            type="button"
+            className="small-btn"
+            onClick={() => resetMarkerNumbers(marker.id)}
+            title="把选中的序号设为 1，其他已有编号不变；之后新点的序号从 2、3、4… 重新开始"
+          >
+            重置序号为 1
+          </button>
+        </div>
+      )}
 
       <div className="panel">
         <div className="panel-title">样式</div>
@@ -337,32 +410,6 @@ export function Inspector() {
           </div>
         )}
       </div>
-
-      {marker && (
-        <div className="panel">
-          <div className="panel-title">序号 #{marker.seq}</div>
-          <label className="field">
-            <span>备注</span>
-            <input
-              type="text"
-              value={marker.note ?? ''}
-              placeholder="例如 H2 / ii / 突破"
-              onChange={(e) => setMarkerNote(e.target.value)}
-            />
-          </label>
-          <button type="button" className="small-btn" onClick={renumberMarkers} disabled={!hasMarkers}>
-            重新编号 1..{shapes.filter((s) => s.type === 'marker').length}
-          </button>
-        </div>
-      )}
-
-      {hasMarkers && !marker && (
-        <div className="panel">
-          <button type="button" className="small-btn" onClick={renumberMarkers}>
-            重新编号所有序号
-          </button>
-        </div>
-      )}
 
       {showFib && (
         <div className="panel">
