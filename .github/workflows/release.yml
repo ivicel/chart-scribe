@@ -26,9 +26,9 @@ jobs:
           - name: Windows x64
             platform: windows-latest
             args: --bundles nsis,msi
-          - name: macOS universal
-            platform: macos-latest
-            args: --target universal-apple-darwin --bundles dmg
+          - name: macOS Intel
+            platform: macos-26-intel
+            args: --bundles dmg
           - name: Linux x64
             platform: ubuntu-22.04
             args: --bundles deb,appimage
@@ -44,9 +44,6 @@ jobs:
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
-        with:
-          # universal 包需要同时安装两个 macOS target
-          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
 
       - name: Cache Rust build
         uses: swatinem/rust-cache@v2
@@ -90,7 +87,7 @@ jobs:
             | 平台 | 安装包 |
             | --- | --- |
             | Windows | `*-setup.exe`（NSIS）、`*.msi` |
-            | macOS | `*.dmg`（universal，Intel 与 Apple Silicon 通用） |
+            | macOS | `*.dmg`（Intel x86_64，macOS 12 及以上） |
             | Linux | `*.AppImage`、`*.deb` |
 
             未做代码签名：Windows 可能提示 SmartScreen；macOS 首次打开请右键 → 打开，或执行 `xattr -dr com.apple.quarantine /Applications/ChartScribe.app`。

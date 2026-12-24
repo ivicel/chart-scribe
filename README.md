@@ -74,7 +74,7 @@ git push origin v0.1.0
 | 平台 | Runner | 产物 |
 | --- | --- | --- |
 | Windows x64 | `windows-latest` | `*-setup.exe`（NSIS）、`*.msi` |
-| macOS universal | `macos-latest` | `*.dmg`（Intel 与 Apple Silicon 通用） |
+| macOS Intel | `macos-26-intel` | `*.dmg`（x86_64，macOS 12 及以上） |
 | Linux x64 | `ubuntu-22.04` | `*.AppImage`、`*.deb` |
 
 - **版本号**：打包前会把 tag 里的版本（`v0.2.0` → `0.2.0`）写进 `package.json`、`package-lock.json`、`tauri.conf.json`、`Cargo.toml`、`Cargo.lock`，保证 tag 和安装包内的版本一致。本地发布前也可以自己跑 `npm run version:set 0.2.0` 再提交。
