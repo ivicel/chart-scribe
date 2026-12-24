@@ -129,7 +129,7 @@ export function fibHandles(shape: FibShape): Handle[] {
     handles.push({
       id: `r:${index}`,
       point: { x: right, y: shape.a.y + ratio * dy },
-      cursor: 'ns-resize',
+      cursor: 'pointer',
     });
   });
   return handles;

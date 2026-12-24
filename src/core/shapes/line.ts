@@ -52,7 +52,7 @@ export function hitLine(shape: LineShape, p: Point, env: ShapeEnv, tol: number):
 
 export function lineHandles(shape: LineShape, env: ShapeEnv): Handle[] {
   if (shape.horizontal) {
-    return [{ id: 'a', point: { x: clamp(shape.a.x, 0, env.width), y: shape.a.y }, cursor: 'ns-resize' }];
+    return [{ id: 'a', point: { x: clamp(shape.a.x, 0, env.width), y: shape.a.y }, cursor: 'pointer' }];
   }
   return [
     { id: 'a', point: shape.a, cursor: 'pointer' },

@@ -93,7 +93,7 @@ export function channelHandles(shape: ChannelShape): Handle[] {
   return [
     { id: 'a', point: shape.a, cursor: 'pointer' },
     { id: 'b', point: shape.b, cursor: 'pointer' },
-    { id: 'w', point: mid, cursor: 'ns-resize' },
+    { id: 'w', point: mid, cursor: 'pointer' },
   ];
 }
 

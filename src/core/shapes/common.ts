@@ -145,14 +145,14 @@ export function rectHandles(rect: Rect): Handle[] {
   const cx = (x0 + x1) / 2;
   const cy = (y0 + y1) / 2;
   return [
-    { id: 'nw', point: { x: x0, y: y0 }, cursor: 'nwse-resize' },
-    { id: 'n', point: { x: cx, y: y0 }, cursor: 'ns-resize' },
-    { id: 'ne', point: { x: x1, y: y0 }, cursor: 'nesw-resize' },
-    { id: 'e', point: { x: x1, y: cy }, cursor: 'ew-resize' },
-    { id: 'se', point: { x: x1, y: y1 }, cursor: 'nwse-resize' },
-    { id: 's', point: { x: cx, y: y1 }, cursor: 'ns-resize' },
-    { id: 'sw', point: { x: x0, y: y1 }, cursor: 'nesw-resize' },
-    { id: 'w', point: { x: x0, y: cy }, cursor: 'ew-resize' },
+    { id: 'nw', point: { x: x0, y: y0 }, cursor: 'pointer' },
+    { id: 'n', point: { x: cx, y: y0 }, cursor: 'pointer' },
+    { id: 'ne', point: { x: x1, y: y0 }, cursor: 'pointer' },
+    { id: 'e', point: { x: x1, y: cy }, cursor: 'pointer' },
+    { id: 'se', point: { x: x1, y: y1 }, cursor: 'pointer' },
+    { id: 's', point: { x: cx, y: y1 }, cursor: 'pointer' },
+    { id: 'sw', point: { x: x0, y: y1 }, cursor: 'pointer' },
+    { id: 'w', point: { x: x0, y: cy }, cursor: 'pointer' },
   ];
 }
 

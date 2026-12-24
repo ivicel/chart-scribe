@@ -60,7 +60,10 @@ export function CanvasStage() {
   useEffect(() => {
     interactionRef.current = { kind: 'none' };
     draftRef.current = null;
-    if (fgRef.current) fgRef.current.style.cursor = tool === 'select' ? 'default' : 'crosshair';
+    if (fgRef.current) {
+      fgRef.current.style.cursor =
+        tool === 'select' ? 'default' : tool === 'marker' ? 'pointer' : 'crosshair';
+    }
     requestRef.current?.();
   }, [tool]);
 
@@ -172,9 +175,10 @@ export function CanvasStage() {
             : undefined;
         const handle = selected ? hitHandle(selected, doc, env, 9 / state.viewport.scale) : null;
         if (handle) {
-          cursor = handle.cursor;
+          // Handles of a selected shape always show the hand cursor.
+          cursor = 'pointer';
         } else if (hitTest(state.shapes, doc, env, 6 / state.viewport.scale)) {
-          cursor = 'move';
+          cursor = 'grab';
         }
       }
       if (fg.style.cursor !== cursor) fg.style.cursor = cursor;
@@ -182,7 +186,13 @@ export function CanvasStage() {
 
     const resetCursor = () => {
       const state = useEditor.getState();
-      fg.style.cursor = spaceRef.current ? 'grab' : state.tool === 'select' ? 'default' : 'crosshair';
+      fg.style.cursor = spaceRef.current
+        ? 'grab'
+        : state.tool === 'select'
+          ? 'default'
+          : state.tool === 'marker'
+            ? 'pointer'
+            : 'crosshair';
     };
 
     const commitDraftShape = () => {
@@ -193,7 +203,12 @@ export function CanvasStage() {
       if (!env) return;
       const shape = finalizeDraft(draft, state.style, env, 2 / state.viewport.scale);
       draftRef.current = null;
-      if (shape) state.addShape(shape);
+      if (shape) {
+        state.addShape(shape);
+        // Each finished drawing hands control back to the select tool so the
+        // result can be adjusted right away.
+        state.setTool('select');
+      }
       requestRender();
     };
 
@@ -291,6 +306,8 @@ export function CanvasStage() {
 
       if (state.tool === 'marker') {
         state.addMarker(doc);
+        // Each placed number handles control back to the select tool.
+        state.setTool('select');
         return;
       }
 
@@ -429,7 +446,7 @@ export function CanvasStage() {
       requestRender();
     };
 
-    const onPointerUp = () => {
+    const onPointerUp = (e: PointerEvent) => {
       const state = useEditor.getState();
       const interaction = interactionRef.current;
 
@@ -467,6 +484,7 @@ export function CanvasStage() {
         pointerIdRef.current = null;
       }
       resetCursor();
+      updateCursor(toDoc(toScreen(e)));
       requestRender();
     };
 

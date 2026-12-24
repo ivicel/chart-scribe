@@ -117,12 +117,16 @@ describe('shift-constrained handle dragging', () => {
     const env = { unit: 1, scale: 1, width: 1000, height: 600 };
     const shapes = [
       makeLine({ x: 0, y: 0 }, { x: 100, y: 100 }, style),
+      makeLine({ x: 0, y: 50 }, { x: 10, y: 50 }, style, { horizontal: true }),
       makeChannel({ x: 0, y: 0 }, { x: 100, y: 0 }, 30, style),
       makeFib({ x: 0, y: 0 }, { x: 100, y: 100 }, [0, 0.5, 1], style),
+      makeZone({ x: 0, y: 0 }, { x: 100, y: 100 }, style),
+      makeSmudge({ x: 0, y: 0 }, { x: 100, y: 100 }, style),
     ];
     for (const shape of shapes) {
       for (const handle of shapeHandles(shape, env)) {
-        if (handle.id === 'a' || handle.id === 'b') expect(handle.cursor).not.toBe('crosshair');
+        // Every resize anchor reads as a finger/hand, not crosshair or resize arrows.
+        expect(handle.cursor).toBe('pointer');
       }
     }
   });
