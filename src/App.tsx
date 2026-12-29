@@ -44,7 +44,11 @@ export default function App() {
 
   return (
     <div className="app">
-      <Toolbar onOpen={() => void actions.open()} onExport={() => void actions.exportPng()} />
+      <Toolbar
+        onOpen={() => void actions.open()}
+        onExport={() => void actions.exportPng()}
+        onOverwrite={() => void actions.overwriteOriginal()}
+      />
       <div className="main">
         <section className="stage-area">
           {image ? (

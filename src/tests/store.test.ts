@@ -1,5 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { makeChannel, makeFib, makeLine, makeMarker, makeSmudge, makeZone } from '../core/factories';
+import {
+  makeChannel,
+  makeFib,
+  makeLine,
+  makeMarker,
+  makeSmudge,
+  makeText,
+  makeZone,
+} from '../core/factories';
 import type { ImageDoc, MarkerShape, Shape, ZoneShape } from '../core/types';
 import { DEFAULT_STYLE } from '../editor/defaults';
 import { useEditor } from '../editor/store';
@@ -395,6 +403,7 @@ describe('style coalescing', () => {
   });
 
   it('remembers a color for the selected shape type', () => {
+    vi.useFakeTimers();
     const zone = makeZone({ x: 0, y: 0 }, { x: 10, y: 10 }, DEFAULT_STYLE);
     useEditor.getState().addShape(zone);
     useEditor.getState().setStyle({ color: '#ef4444' });
@@ -404,6 +413,9 @@ describe('style coalescing', () => {
     // Picking the zone tool should now use the zone color, not the line color.
     useEditor.getState().setTool('zone');
     expect(useEditor.getState().style.color).toBe('#ef4444');
+    // Flush the coalesced history entry so it cannot leak into later tests.
+    vi.runAllTimers();
+    vi.useRealTimers();
   });
 
   it('keeps colors independent per tool', () => {
@@ -416,5 +428,65 @@ describe('style coalescing', () => {
     expect(useEditor.getState().style.color).toBe('#ef4444');
     useEditor.getState().setTool('zone');
     expect(useEditor.getState().style.color).toBe('#3b82f6');
+  });
+});
+
+describe('text notes', () => {
+  it('adds a text note, edits it through setText and undo restores the old text', () => {
+    vi.useFakeTimers();
+    const note = makeText({ x: 10, y: 20 }, 'hello', DEFAULT_STYLE);
+    useEditor.getState().addShape(note);
+    expect(useEditor.getState().selection).toEqual([note.id]);
+    useEditor.getState().setText('changed');
+    vi.runAllTimers();
+    const updated = useEditor.getState().shapes[0];
+    expect(updated && updated.type === 'text' ? updated.text : null).toBe('changed');
+    useEditor.getState().undo();
+    const restored = useEditor.getState().shapes[0];
+    expect(restored && restored.type === 'text' ? restored.text : null).toBe('hello');
+    vi.useRealTimers();
+  });
+
+  it('only changes selected text notes', () => {
+    vi.useFakeTimers();
+    const a = makeText({ x: 0, y: 0 }, 'a', DEFAULT_STYLE);
+    const b = makeText({ x: 10, y: 10 }, 'b', DEFAULT_STYLE);
+    useEditor.getState().addShape(a);
+    useEditor.getState().addShape(b);
+    useEditor.getState().select([a.id]);
+    useEditor.getState().setText('A');
+    vi.runAllTimers();
+    expect(useEditor.getState().shapes.map((s) => (s.type === 'text' ? s.text : ''))).toEqual(['A', 'b']);
+    vi.useRealTimers();
+  });
+
+  it('remembers a separate default color for the text tool', () => {
+    useEditor.getState().setTool('text');
+    useEditor.getState().setStyle({ color: '#f97316' });
+    expect(useEditor.getState().style.toolColors.text).toBe('#f97316');
+    useEditor.getState().setTool('line');
+    expect(useEditor.getState().style.color).toBe('#22c55e');
+    useEditor.getState().setTool('text');
+    expect(useEditor.getState().style.color).toBe('#f97316');
+  });
+
+  it('keeps the text background default separate from zone/channel fills', () => {
+    useEditor.getState().setTool('text');
+    useEditor.getState().setTextBackground(0.3);
+    expect(useEditor.getState().style.textFillOpacity).toBe(0.3);
+    expect(useEditor.getState().style.fillOpacity).toBe(DEFAULT_STYLE.fillOpacity);
+    useEditor.getState().setTextBackground(9);
+    expect(useEditor.getState().style.textFillOpacity).toBe(0.6);
+  });
+
+  it('duplicates and copies text notes like any other shape', () => {
+    useEditor.setState({ image: fakeImage() });
+    const note = makeText({ x: 10, y: 20 }, 'note', DEFAULT_STYLE);
+    useEditor.getState().addShape(note);
+    useEditor.getState().copySelection();
+    useEditor.getState().pasteClipboard();
+    const notes = useEditor.getState().shapes.filter((s) => s.type === 'text');
+    expect(notes).toHaveLength(2);
+    expect(notes.every((s) => s.type === 'text' && s.text === 'note')).toBe(true);
   });
 });

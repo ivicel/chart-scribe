@@ -6,6 +6,7 @@ import type {
   Point,
   ShapeStyle,
   SmudgeShape,
+  TextShape,
   ZoneShape,
 } from './types';
 
@@ -59,6 +60,10 @@ export function makeSmudge(a: Point, b: Point, style: ShapeStyle): SmudgeShape {
     b,
     style: copyStyle(style),
   };
+}
+
+export function makeText(at: Point, text: string, style: ShapeStyle): TextShape {
+  return { id: newId('tx'), type: 'text', at, text, style: copyStyle(style) };
 }
 
 export function makeFib(

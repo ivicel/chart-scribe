@@ -225,6 +225,8 @@ export async function decodeImage(file: {
   bytes: ArrayBuffer;
   mime: string;
   name: string;
+  path?: string;
+  sourceId?: string;
 }): Promise<ImageDoc> {
   const bytes = new Uint8Array(file.bytes);
   if (bytes.byteLength === 0) {
@@ -273,5 +275,7 @@ export async function decodeImage(file: {
     height: source.height,
     name: file.name,
     mime,
+    ...(file.path ? { path: file.path } : {}),
+    ...(file.sourceId ? { sourceId: file.sourceId } : {}),
   };
 }

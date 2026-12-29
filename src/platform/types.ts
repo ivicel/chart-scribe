@@ -1,7 +1,13 @@
+import type { ImageDoc } from '../core/types';
+
 export interface LoadedFile {
   bytes: ArrayBuffer;
   mime: string;
   name: string;
+  /** Absolute source path on desktop builds (absent for clipboard / browser files). */
+  path?: string;
+  /** Browser token used to write back through a FileSystemFileHandle. */
+  sourceId?: string;
 }
 
 export interface Platform {
@@ -9,6 +15,10 @@ export interface Platform {
   openImage: () => Promise<LoadedFile | null>;
   readClipboardImage: () => Promise<LoadedFile | null>;
   savePng: (bytes: Uint8Array, suggestedName: string) => Promise<boolean>;
+  /** Whether the current document still points at a writable source file. */
+  canOverwrite: (image: ImageDoc) => boolean;
+  /** Write the flattened PNG back over the original source file. */
+  overwriteOriginal: (bytes: Uint8Array, image: ImageDoc) => Promise<boolean>;
   confirm: (message: string, title?: string) => Promise<boolean>;
   onCloseRequested: (handler: () => Promise<boolean>) => void;
   onFileDrop: (handler: (file: LoadedFile) => void) => () => void;

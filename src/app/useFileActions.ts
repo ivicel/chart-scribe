@@ -8,6 +8,7 @@ export interface FileActions {
   open: () => Promise<void>;
   paste: () => Promise<void>;
   exportPng: () => Promise<void>;
+  overwriteOriginal: () => Promise<void>;
   applyFile: (file: LoadedFile) => Promise<void>;
   canReplace: () => Promise<boolean>;
 }
@@ -79,8 +80,33 @@ export function useFileActions(): FileActions {
     }
   }, []);
 
+  const overwriteOriginal = useCallback(async () => {
+    const store = useEditor.getState();
+    const image = store.image;
+    if (!image) return;
+    if (image.mime !== 'image/png') {
+      store.toast('只能覆盖 PNG 原图；其他格式请使用“导出 PNG”', 'info');
+      return;
+    }
+    if (!platform.canOverwrite(image)) {
+      store.toast('这张图片没有可写的原文件（粘贴或拖入的图片请使用“导出 PNG”）', 'info');
+      return;
+    }
+    try {
+      // Overwriting always keeps the original 1x pixel size, regardless of the export scale picker.
+      const bytes = await exportPngBytes(image, store.shapes, 1);
+      const saved = await platform.overwriteOriginal(bytes, image);
+      if (saved) {
+        store.markClean();
+        store.toast('已覆盖原图', 'success');
+      }
+    } catch (error) {
+      store.toast(error instanceof Error ? error.message : '覆盖原图失败', 'error');
+    }
+  }, []);
+
   return useMemo(
-    () => ({ open, paste, exportPng, applyFile, canReplace }),
-    [open, paste, exportPng, applyFile, canReplace],
+    () => ({ open, paste, exportPng, overwriteOriginal, applyFile, canReplace }),
+    [open, paste, exportPng, overwriteOriginal, applyFile, canReplace],
   );
 }

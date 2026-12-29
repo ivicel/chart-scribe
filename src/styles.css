@@ -173,9 +173,14 @@ select:focus-visible {
   white-space: nowrap;
 }
 
-.text-btn:hover {
+.text-btn:hover:not(:disabled) {
   border-color: #33405a;
   background: #1c222e;
+}
+
+.text-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
 .primary-btn {
@@ -371,6 +376,54 @@ select:focus-visible {
 .field input::placeholder,
 .inline-add input::placeholder {
   color: #5f6b7d;
+}
+
+.field textarea.text-note-input {
+  width: 100%;
+  min-height: 52px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: #0d1119;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.field textarea.text-note-input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.field textarea.text-note-input::placeholder {
+  color: #5f6b7d;
+}
+
+/* inline text-note editor rendered over the canvas while typing */
+.text-note-editor {
+  position: absolute;
+  z-index: 4;
+  margin: 0;
+  padding: 0;
+  border: none;
+  outline: 1px dashed var(--accent);
+  outline-offset: 3px;
+  /* No plate while typing: the note looks exactly like it will after saving. */
+  background: transparent;
+  white-space: pre;
+  overflow: hidden;
+  resize: none;
+  caret-color: var(--accent);
+}
+
+.text-note-editor::placeholder {
+  color: rgba(219, 227, 238, 0.45);
+}
+
+.text-note-editor:focus {
+  outline: 1px dashed var(--accent);
 }
 
 .slider-row {

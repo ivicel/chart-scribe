@@ -37,6 +37,32 @@ export function endFill(ctx: CanvasRenderingContext2D): void {
   ctx.restore();
 }
 
+/**
+ * Rounded-rectangle path without `ctx.roundRect`: older WKWebView builds
+ * (macOS 12 / Safari 15) lack that method and would throw while rendering.
+ */
+export function roundedRectPath(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  radius: number,
+): void {
+  const r = Math.max(0, Math.min(radius, w / 2, h / 2));
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
 export function drawChip(
   ctx: CanvasRenderingContext2D,
   text: string,
@@ -57,8 +83,7 @@ export function drawChip(
   const textW = ctx.measureText(text).width;
   const left = align === 'left' ? x : align === 'right' ? x - textW : x - textW / 2;
   ctx.fillStyle = 'rgba(8, 10, 14, 0.74)';
-  ctx.beginPath();
-  ctx.roundRect(left - padX, y - fontPx / 2 - padY, textW + padX * 2, fontPx + padY * 2, 3 * unit);
+  roundedRectPath(ctx, left - padX, y - fontPx / 2 - padY, textW + padX * 2, fontPx + padY * 2, 3 * unit);
   ctx.fill();
   ctx.fillStyle = color;
   ctx.fillText(text, x, y);

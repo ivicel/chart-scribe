@@ -23,6 +23,7 @@ export const DEFAULT_STYLE: StyleDefaults = {
   ratios: [0, 0.5, 1],
   zoneBorderWidth: 0,
   channelBorderWidth: 0,
+  textFillOpacity: 0,
   toolColors: {
     line: '#22c55e',
     hline: '#22c55e',
@@ -31,6 +32,7 @@ export const DEFAULT_STYLE: StyleDefaults = {
     marker: '#22c55e',
     fib: '#22c55e',
     smudge: '#22c55e',
+    text: '#ef4444',
   },
 };
 
@@ -97,7 +99,12 @@ function normalize(raw: string, oldDefaultWidth?: number): StyleDefaults | null 
       ...(savedColors ?? {}),
     };
     for (const key of Object.keys(toolColors) as DrawToolId[]) {
+      if (key === 'text') continue;
       if (!savedColors || typeof savedColors[key] !== 'string') toolColors[key] = color;
+    }
+    // Text notes have their own default (red) and never inherit the old global color.
+    if (!savedColors || typeof savedColors.text !== 'string') {
+      toolColors.text = DEFAULT_STYLE.toolColors.text;
     }
     return {
       ...DEFAULT_STYLE,

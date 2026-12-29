@@ -55,6 +55,10 @@ export function useShortcuts(actions: FileActions) {
             event.preventDefault();
             void actions.exportPng();
             return;
+          case 's':
+            event.preventDefault();
+            void actions.overwriteOriginal();
+            return;
           case ']':
             event.preventDefault();
             store.reorder('up');
@@ -89,6 +93,9 @@ export function useShortcuts(actions: FileActions) {
           break;
         case 'm':
           store.setTool('fib');
+          break;
+        case 't':
+          store.setTool('text');
           break;
         case 'b':
           store.setTool('smudge');

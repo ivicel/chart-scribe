@@ -19,7 +19,7 @@ export interface ShapeStyle {
   radius: number;
 }
 
-export type ShapeType = 'line' | 'zone' | 'channel' | 'marker' | 'fib' | 'smudge';
+export type ShapeType = 'line' | 'zone' | 'channel' | 'marker' | 'fib' | 'smudge' | 'text';
 
 export interface ShapeBase {
   id: string;
@@ -78,7 +78,14 @@ export interface SmudgeShape extends ShapeBase {
   b: Point;
 }
 
-export type Shape = LineShape | ZoneShape | ChannelShape | MarkerShape | FibShape | SmudgeShape;
+/** Free text note. `at` is the top-left corner of the first line. */
+export interface TextShape extends ShapeBase {
+  type: 'text';
+  at: Point;
+  text: string;
+}
+
+export type Shape = LineShape | ZoneShape | ChannelShape | MarkerShape | FibShape | SmudgeShape | TextShape;
 
 /**
  * Decoded image ready to be drawn. `ImageBitmap` is preferred; canvas is the
@@ -93,6 +100,10 @@ export interface ImageDoc {
   height: number;
   name: string;
   mime: string;
+  /** Absolute path of the source file on desktop builds (absent for clipboard images). */
+  path?: string;
+  /** Opaque browser token used to write back through a FileSystemFileHandle. */
+  sourceId?: string;
 }
 
 export interface Viewport {
@@ -102,7 +113,7 @@ export interface Viewport {
   y: number;
 }
 
-export type DrawToolId = 'line' | 'hline' | 'zone' | 'channel' | 'marker' | 'fib' | 'smudge';
+export type DrawToolId = 'line' | 'hline' | 'zone' | 'channel' | 'marker' | 'fib' | 'smudge' | 'text';
 
 export interface StyleDefaults extends ShapeStyle {
   arrow: boolean;
@@ -111,6 +122,8 @@ export interface StyleDefaults extends ShapeStyle {
   zoneBorderWidth: number;
   /** border width for new channels; 0 means fill only */
   channelBorderWidth: number;
+  /** background opacity for new text notes; 0 means transparent (plain text) */
+  textFillOpacity: number;
   /** last picked color per drawing tool */
   toolColors: Record<DrawToolId, string>;
 }

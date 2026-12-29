@@ -1,7 +1,8 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { draftToShape, finalizeDraft } from '../core/draft';
+import { makeText } from '../core/factories';
 import { hitHandle, hitTest, shapesInRect } from '../core/hit';
-import { angleSnap, rectFromPoints, squareCorner } from '../core/math';
+import { angleSnap, clamp, rectFromPoints, squareCorner } from '../core/math';
 import {
   drawImage,
   drawImageBorder,
@@ -14,6 +15,7 @@ import { moveShapeHandle, translateShape } from '../core/shapes';
 import type { Draft, Point, Shape, ShapeEnv, Viewport } from '../core/types';
 import { panBy, screenToDoc } from '../core/viewport';
 import { useEditor, type Snapshot } from '../editor/store';
+import { TextNoteEditor, type TextNoteDraft } from './TextNoteEditor';
 
 type Interaction =
   | { kind: 'none' }
@@ -43,6 +45,13 @@ function snapshotOf(state: { shapes: Shape[]; markerSeq: number }): Snapshot {
   return { shapes: state.shapes, markerSeq: state.markerSeq };
 }
 
+function cursorForTool(tool: string): string {
+  if (tool === 'select') return 'default';
+  if (tool === 'marker') return 'pointer';
+  if (tool === 'text') return 'text';
+  return 'crosshair';
+}
+
 export function CanvasStage() {
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const bgRef = useRef<HTMLCanvasElement | null>(null);
@@ -53,19 +62,32 @@ export function CanvasStage() {
   const spaceRef = useRef(false);
   const pointerIdRef = useRef<number | null>(null);
   const requestRef = useRef<(() => void) | null>(null);
+  /** Inline text editor. Kept in a ref as well so the canvas handlers (bound once) see it. */
+  const [textDraft, setTextDraft] = useState<TextNoteDraft | null>(null);
+  const textDraftRef = useRef<TextNoteDraft | null>(null);
+  const textCommitRef = useRef<(() => void) | null>(null);
+  const textEscapeRef = useRef<(() => void) | null>(null);
 
   const image = useEditor((s) => s.image);
   const tool = useEditor((s) => s.tool);
+  const viewport = useEditor((s) => s.viewport);
+  const style = useEditor((s) => s.style);
+  const shapes = useEditor((s) => s.shapes);
 
   useEffect(() => {
     interactionRef.current = { kind: 'none' };
     draftRef.current = null;
-    if (fgRef.current) {
-      fgRef.current.style.cursor =
-        tool === 'select' ? 'default' : tool === 'marker' ? 'pointer' : 'crosshair';
-    }
+    if (fgRef.current) fgRef.current.style.cursor = cursorForTool(tool);
     requestRef.current?.();
   }, [tool]);
+
+  useEffect(() => {
+    // A newly loaded image discards any half-finished inline note.
+    if (textDraftRef.current) {
+      textDraftRef.current = null;
+      setTextDraft(null);
+    }
+  }, [image]);
 
   useEffect(() => {
     const wrap = wrapRef.current;
@@ -129,7 +151,12 @@ export function CanvasStage() {
       ctx.save();
       ctx.translate(state.viewport.x, state.viewport.y);
       ctx.scale(state.viewport.scale, state.viewport.scale);
-      drawScene(ctx, state.shapes, env);
+      // While a note is being edited inline, the textarea replaces its drawing.
+      const editing = textDraftRef.current;
+      const visibleShapes = editing?.id
+        ? state.shapes.filter((shape) => shape.id !== editing.id)
+        : state.shapes;
+      drawScene(ctx, visibleShapes, env);
       const draft = draftRef.current;
       if (draft) {
         const preview = draftToShape(draft, state.style, env);
@@ -138,7 +165,7 @@ export function CanvasStage() {
       ctx.restore();
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      drawSelection(ctx, state.shapes, state.selection, env, state.viewport);
+      drawSelection(ctx, visibleShapes, state.selection, env, state.viewport);
       if (interactionRef.current.kind === 'marquee') {
         drawMarquee(ctx, interactionRef.current.start, interactionRef.current.current, state.viewport);
       }
@@ -163,7 +190,7 @@ export function CanvasStage() {
     const updateCursor = (doc: Point) => {
       const state = useEditor.getState();
       const env = envOf();
-      let cursor = state.tool === 'select' ? 'default' : 'crosshair';
+      let cursor = cursorForTool(state.tool);
       if (spaceRef.current) cursor = 'grab';
       const interaction = interactionRef.current;
       if (interaction.kind === 'pan') {
@@ -186,13 +213,7 @@ export function CanvasStage() {
 
     const resetCursor = () => {
       const state = useEditor.getState();
-      fg.style.cursor = spaceRef.current
-        ? 'grab'
-        : state.tool === 'select'
-          ? 'default'
-          : state.tool === 'marker'
-            ? 'pointer'
-            : 'crosshair';
+      fg.style.cursor = spaceRef.current ? 'grab' : cursorForTool(state.tool);
     };
 
     const commitDraftShape = () => {
@@ -205,12 +226,43 @@ export function CanvasStage() {
       draftRef.current = null;
       if (shape) {
         state.addShape(shape);
-        // Each finished drawing hands control back to the select tool so the
-        // result can be adjusted right away.
-        state.setTool('select');
       }
       requestRender();
     };
+
+    const commitTextDraft = () => {
+      const current = textDraftRef.current;
+      if (!current) return;
+      textDraftRef.current = null;
+      setTextDraft(null);
+      const state = useEditor.getState();
+      const value = current.value.replace(/\s+$/, '');
+      requestRender();
+
+      if (current.id) {
+        const existing = state.shapes.find((shape) => shape.id === current.id);
+        if (!existing || existing.type !== 'text') return;
+        if (value === existing.text) return;
+        state.select([current.id]);
+        // Clearing the field by accident never deletes the note; use Delete for that.
+        if (value.trim()) state.setText(value);
+        return;
+      }
+
+      if (!value.trim() || !state.image) return;
+      state.addShape(
+        makeText(current.at, value, { ...state.style, fillOpacity: state.style.textFillOpacity }),
+      );
+    };
+
+    const escapeTextDraft = () => {
+      // Esc ends editing but keeps what was typed, then returns to the select tool.
+      commitTextDraft();
+      useEditor.getState().setTool('select');
+    };
+
+    textCommitRef.current = commitTextDraft;
+    textEscapeRef.current = escapeTextDraft;
 
     const finishDraft = (): boolean => {
       const draft = draftRef.current;
@@ -249,6 +301,13 @@ export function CanvasStage() {
       const screen = toScreen(e);
       const doc = toDoc(screen);
 
+      // A click outside an open note commits it and is consumed by that action.
+      if (textDraftRef.current) {
+        e.preventDefault();
+        commitTextDraft();
+        return;
+      }
+
       fg.setPointerCapture(e.pointerId);
       pointerIdRef.current = e.pointerId;
 
@@ -260,6 +319,21 @@ export function CanvasStage() {
       }
       if (e.button !== 0) return;
       e.preventDefault();
+
+      if (state.tool === 'text') {
+        const margin = 8 * (state.image?.width ?? 1000) / 1000;
+        const draft: TextNoteDraft = {
+          id: null,
+          at: {
+            x: clamp(doc.x, 0, Math.max(0, env.width - margin)),
+            y: clamp(doc.y, 0, Math.max(0, env.height - margin)),
+          },
+          value: '',
+        };
+        textDraftRef.current = draft;
+        setTextDraft(draft);
+        return;
+      }
 
       if (state.tool === 'select') {
         const selected =
@@ -306,8 +380,6 @@ export function CanvasStage() {
 
       if (state.tool === 'marker') {
         state.addMarker(doc);
-        // Each placed number handles control back to the select tool.
-        state.setTool('select');
         return;
       }
 
@@ -515,6 +587,20 @@ export function CanvasStage() {
       useEditor.getState().setTool('select');
     };
 
+    const onDoubleClick = (e: MouseEvent) => {
+      const state = useEditor.getState();
+      const env = envOf();
+      if (!env || state.tool !== 'select' || textDraftRef.current) return;
+      const doc = toDoc(toScreen(e));
+      const hit = hitTest(state.shapes, doc, env, 6 / state.viewport.scale);
+      if (!hit || hit.type !== 'text') return;
+      state.select([hit.id]);
+      const draft: TextNoteDraft = { id: hit.id, at: hit.at, value: hit.text };
+      textDraftRef.current = draft;
+      setTextDraft(draft);
+      requestRender();
+    };
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (isEditable(e.target)) return;
       if (e.key === ' ') {
@@ -583,6 +669,7 @@ export function CanvasStage() {
     fg.addEventListener('pointerleave', onPointerLeave);
     fg.addEventListener('wheel', onWheel, { passive: false });
     fg.addEventListener('contextmenu', onContextMenu);
+    fg.addEventListener('dblclick', onDoubleClick);
     window.addEventListener('keydown', onKeyDown, true);
     window.addEventListener('keyup', onKeyUp, true);
     window.addEventListener('blur', onBlur);
@@ -599,6 +686,7 @@ export function CanvasStage() {
       fg.removeEventListener('pointerleave', onPointerLeave);
       fg.removeEventListener('wheel', onWheel);
       fg.removeEventListener('contextmenu', onContextMenu);
+      fg.removeEventListener('dblclick', onDoubleClick);
       window.removeEventListener('keydown', onKeyDown, true);
       window.removeEventListener('keyup', onKeyUp, true);
       window.removeEventListener('blur', onBlur);
@@ -609,10 +697,31 @@ export function CanvasStage() {
 
   if (!image) return null;
 
+  const editingShape = textDraft?.id ? shapes.find((shape) => shape.id === textDraft.id) : undefined;
+  const editorFontSize = editingShape?.style.fontSize ?? style.fontSize;
+  const editorColor = editingShape?.style.color ?? style.color;
+
   return (
     <div className="stage" ref={wrapRef}>
       <canvas ref={bgRef} className="stage-canvas" />
       <canvas ref={fgRef} className="stage-canvas stage-canvas-fg" />
+      {textDraft && (
+        <TextNoteEditor
+          draft={textDraft}
+          viewport={viewport}
+          fontPx={Math.max(8, editorFontSize * (image.width / 1000))}
+          color={editorColor}
+          onChange={(value) => {
+            const current = textDraftRef.current;
+            if (!current) return;
+            const next = { ...current, value };
+            textDraftRef.current = next;
+            setTextDraft(next);
+          }}
+          onCommit={() => textCommitRef.current?.()}
+          onEscape={() => textEscapeRef.current?.()}
+        />
+      )}
     </div>
   );
 }

@@ -85,7 +85,11 @@ interface EditorState {
   setStyle: (patch: Partial<ShapeStyle>) => void;
   /** Set the default width of the active tool (zone/channel have their own border width). */
   setToolWidth: (width: number) => void;
+  /** Set the default background opacity for new text notes (0 = transparent). */
+  setTextBackground: (opacity: number) => void;
   setLabel: (label: string) => void;
+  /** Replace the text of the selected text notes. */
+  setText: (text: string) => void;
   setMarkerNote: (note: string) => void;
   setRatios: (ratios: number[]) => void;
   setLineFlag: (flag: 'arrow' | 'extendLeft' | 'extendRight', value: boolean) => void;
@@ -121,6 +125,8 @@ function toolOfShape(shape: Shape): DrawToolId {
       return 'fib';
     case 'smudge':
       return 'smudge';
+    case 'text':
+      return 'text';
   }
 }
 
@@ -483,6 +489,14 @@ export const useEditor = create<EditorState>((set, get) => {
       saveDefaults(style);
     },
 
+    setTextBackground: (opacity) => {
+      const state = get();
+      const value = Number.isFinite(opacity) ? Math.min(0.6, Math.max(0, opacity)) : 0;
+      const style = { ...state.style, textFillOpacity: value };
+      set({ style });
+      saveDefaults(style);
+    },
+
     setLabel: (label) => {
       const state = get();
       if (state.selection.length === 0) return;
@@ -490,6 +504,18 @@ export const useEditor = create<EditorState>((set, get) => {
       set({
         shapes: state.shapes.map((s) =>
           state.selection.includes(s.id) ? ({ ...s, label } as Shape) : s,
+        ),
+        dirty: true,
+      });
+    },
+
+    setText: (text) => {
+      const state = get();
+      if (state.selection.length === 0) return;
+      beginCoalesced(snapshotOf(state));
+      set({
+        shapes: state.shapes.map((s) =>
+          s.type === 'text' && state.selection.includes(s.id) ? { ...s, text } : s,
         ),
         dirty: true,
       });

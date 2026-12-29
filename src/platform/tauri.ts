@@ -1,7 +1,11 @@
 import type { LoadedFile, Platform } from './types';
 import { IMAGE_EXTENSIONS, isImagePath, mimeFromName, toArrayBuffer } from './types';
 
-type Invoke = <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
+type Invoke = <T>(
+  cmd: string,
+  args?: Record<string, unknown> | number[] | ArrayBuffer | Uint8Array,
+  options?: { headers?: HeadersInit },
+) => Promise<T>;
 
 async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
   const api = await import('@tauri-apps/api/core');
@@ -14,16 +18,17 @@ function asArrayBuffer(value: ArrayBuffer | Uint8Array): ArrayBuffer {
   return toArrayBuffer(value);
 }
 
-async function bytesToBase64(bytes: Uint8Array): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = typeof reader.result === 'string' ? reader.result : '';
-      const comma = result.indexOf(',');
-      resolve(comma >= 0 ? result.slice(comma + 1) : '');
-    };
-    reader.onerror = () => reject(reader.error ?? new Error('base64 编码失败'));
-    reader.readAsDataURL(new Blob([toArrayBuffer(bytes)]));
+/**
+ * Write bytes through Tauri's raw-body IPC. Passing a Uint8Array payload avoids
+ * the multi-megabyte base64 JSON argument that used to fail on macOS WKWebView.
+ * The target path rides in a percent-encoded request header so non-ASCII paths
+ * survive the HTTP header rules.
+ */
+async function writeBytes(path: string, bytes: Uint8Array): Promise<void> {
+  const api = await import('@tauri-apps/api/core');
+  const fn = api.invoke as Invoke;
+  await fn<void>('write_file_bytes', bytes, {
+    headers: { 'x-chart-scribe-path': encodeURIComponent(path) },
   });
 }
 
@@ -31,7 +36,7 @@ async function fileFromPath(path: string): Promise<LoadedFile> {
   const raw = await invoke<ArrayBuffer | Uint8Array>('read_file_bytes', { path });
   const bytes = asArrayBuffer(raw);
   const name = path.split(/[\\/]/).pop() || 'image';
-  return { bytes, mime: mimeFromName(name), name };
+  return { bytes, mime: mimeFromName(name), name, path };
 }
 
 export const tauriPlatform: Platform = {
@@ -65,8 +70,17 @@ export const tauriPlatform: Platform = {
       filters: [{ name: 'PNG 图片', extensions: ['png'] }],
     });
     if (!path) return false;
-    const dataB64 = await bytesToBase64(bytes);
-    await invoke('write_file_b64', { path, dataB64 });
+    await writeBytes(path, bytes);
+    return true;
+  },
+
+  canOverwrite(image) {
+    return typeof image.path === 'string' && image.path.length > 0;
+  },
+
+  async overwriteOriginal(bytes, image) {
+    if (!image.path) throw new Error('当前图片没有原文件路径，无法覆盖原图');
+    await writeBytes(image.path, bytes);
     return true;
   },
 

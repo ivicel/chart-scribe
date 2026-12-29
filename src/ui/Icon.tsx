@@ -9,6 +9,7 @@ export type IconName =
   | 'marker'
   | 'fib'
   | 'smudge'
+  | 'text'
   | 'undo'
   | 'redo'
   | 'zoomIn'
@@ -16,6 +17,7 @@ export type IconName =
   | 'fit'
   | 'open'
   | 'export'
+  | 'save'
   | 'trash'
   | 'copy'
   | 'paste'
@@ -83,6 +85,13 @@ export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
             <path d="M4 19c1.4 0 2.5-.5 3.4-1.3" opacity="0.45" />
           </>
         );
+      case 'text':
+        return (
+          <>
+            <path d="M5 6h14M12 6v13M8.5 19h7" />
+            <path d="M16.5 11.5h4M18.5 11.5v4" opacity="0.55" />
+          </>
+        );
       case 'undo':
         return (
           <>
@@ -129,6 +138,13 @@ export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
           <>
             <path d="M12 4v10M8.5 10.5L12 14l3.5-3.5" />
             <path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3" />
+          </>
+        );
+      case 'save':
+        return (
+          <>
+            <path d="M5 4h11l3 3v13H5z" />
+            <path d="M8 4v5h7V4M8 20v-6h8v6" />
           </>
         );
       case 'trash':

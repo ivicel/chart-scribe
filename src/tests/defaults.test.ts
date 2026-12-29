@@ -49,12 +49,36 @@ describe('default style migration', () => {
     expect(loadDefaults().color).toBe('#ef4444');
   });
 
-  it('seeds every tool from a legacy global color', () => {
-    const legacy: Record<string, unknown> = { ...DEFAULT_STYLE, color: '#ef4444' };
+  it('seeds non-text tools from a legacy global color but keeps text red', () => {
+    const legacy: Record<string, unknown> = { ...DEFAULT_STYLE, color: '#3b82f6' };
     delete legacy.toolColors;
     installStorage({ 'chart-scribe.defaults.v3': JSON.stringify(legacy) });
     const loaded = loadDefaults();
-    expect(new Set(Object.values(loaded.toolColors))).toEqual(new Set(['#ef4444']));
+    for (const [key, value] of Object.entries(loaded.toolColors)) {
+      expect(value).toBe(key === 'text' ? '#ef4444' : '#3b82f6');
+    }
+  });
+
+  it('gives text notes a red default and a transparent background', () => {
+    installStorage({});
+    const loaded = loadDefaults();
+    expect(loaded.toolColors.text).toBe('#ef4444');
+    expect(loaded.textFillOpacity).toBe(0);
+    // Zone / channel fill default is untouched.
+    expect(loaded.fillOpacity).toBe(0.12);
+  });
+
+  it('keeps a user-picked text color and background', () => {
+    installStorage({
+      'chart-scribe.defaults.v3': JSON.stringify({
+        ...DEFAULT_STYLE,
+        textFillOpacity: 0.24,
+        toolColors: { ...DEFAULT_STYLE.toolColors, text: '#a855f7' },
+      }),
+    });
+    const loaded = loadDefaults();
+    expect(loaded.toolColors.text).toBe('#a855f7');
+    expect(loaded.textFillOpacity).toBe(0.24);
   });
 
   it('keeps a custom MM preset', () => {

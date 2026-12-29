@@ -12,17 +12,19 @@ const TOOL_LABELS: Record<ToolId, string> = {
   zone: '区间',
   channel: '通道',
   marker: '序号',
+  text: '文字备注',
   fib: 'MM / Fibonacci',
   smudge: '涂抹',
 };
 
 const TOOL_HINTS: Record<ToolId, string> = {
   select: '拖动形状移动；拖动白色手柄改形状（按住 Shift 吸附 0°/45°/90°，区间角点保持正方形）；Shift 点选多选；空白拖拽框选。',
-  line: '点击起点 → 移动鼠标 → 点击终点；也可以按住拖拽。Shift 吸附 0°/45°/90°，画线和拖动端点时都生效。',
-  hline: '点击或拖拽确定价格水平，水平线贯穿整幅图。',
+  line: '点击起点 → 移动鼠标 → 点击终点；也可以按住拖拽。Shift 吸附 0°/45°/90°，画线和拖动端点时都生效。画完保持当前工具，可继续画下一条；Esc 或右键回到选择工具。',
+  hline: '点击或拖拽确定价格水平，水平线贯穿整幅图。画完可继续画下一条；Esc 或右键回到选择工具。',
   zone: '点击两个对角，或按住拖拽；Shift 约束为正方形（画新区间或拖动角点）。边框默认 0，选中后调“线宽”可加边框。',
   channel: '依次点击：起点 → 方向终点 → 宽度；第二点后先显示默认宽度背景，第三点调整。边框默认 0，选中后可加边框。',
   marker: '点击落点自动编号；选中后可在面板里直接改序号；“重置序号为 1”会把选中的序号设为 1，其他已有编号不变，之后新点的序号从 2 重新开始。',
+  text: '点击画布直接输入文字备注：Enter 确认（Shift+Enter 换行），Esc 结束编辑并回到选择工具（已输入的文字保留）。确认后可继续点击添加下一条；选择工具下双击文字可重新编辑，拖动可移动。',
   fib: '按住从起点拖到终点，或点击起点再点击终点；0% 在起点、100% 在终点，标签在右侧，不画斜线。选中后可拖动右侧圆点调整百分比，点击面板里的百分比可直接修改。',
   smudge: '按住拖拽框选，或点击两个角画一个矩形遮住图片上的文字/水印；把颜色调成图表背景色最自然，不透明度可调。',
 };
@@ -44,7 +46,9 @@ export function Inspector() {
   const tool = useEditor((s) => s.tool);
   const setStyle = useEditor((s) => s.setStyle);
   const setToolWidth = useEditor((s) => s.setToolWidth);
+  const setTextBackground = useEditor((s) => s.setTextBackground);
   const setLabel = useEditor((s) => s.setLabel);
+  const setText = useEditor((s) => s.setText);
   const setMarkerNote = useEditor((s) => s.setMarkerNote);
   const setRatios = useEditor((s) => s.setRatios);
   const setLineFlag = useEditor((s) => s.setLineFlag);
@@ -68,6 +72,7 @@ export function Inspector() {
   const selected = shapes.filter((s) => selection.includes(s.id));
   const single = selected.length === 1 ? selected[0] : null;
   const marker = single && single.type === 'marker' ? single : null;
+  const textShape = single && single.type === 'text' ? single : null;
   const lines = selected.filter((s): s is LineShape => s.type === 'line');
   const fibs = selected.filter((s) => s.type === 'fib');
   const hasSelection = selected.length > 0;
@@ -84,29 +89,34 @@ export function Inspector() {
   const dash = single?.style.dash ?? selected[0]?.style.dash ?? style.dash;
   const fillOpacity = single?.style.fillOpacity ?? selected[0]?.style.fillOpacity ?? style.fillOpacity;
   const radius = single?.style.radius ?? selected[0]?.style.radius ?? style.radius;
+  const fontSize = single?.style.fontSize ?? selected[0]?.style.fontSize ?? style.fontSize;
   const arrow = lines.length > 0 ? lines.some((l) => l.arrow) : style.arrow;
   const extendLeft = lines.length > 0 && lines.some((l) => l.extendLeft);
   const extendRight = lines.length > 0 && lines.some((l) => l.extendRight);
 
-  const showFib = fibs.length > 0 || (!hasSelection && tool !== 'smudge');
+  const textContext = hasSelection ? selected.every((s) => s.type === 'text') : tool === 'text';
+  // New text notes use their own background default (transparent), independent of zone/channel fills.
+  const textBackgroundDefault = textContext && !hasSelection;
+  const fillValue = textBackgroundDefault ? style.textFillOpacity : fillOpacity;
+  const showFib = fibs.length > 0 || (!hasSelection && tool !== 'smudge' && tool !== 'text');
   const fibRatios = fibs[0]?.ratios ?? style.ratios;
   const fillRelevant = hasSelection
-    ? selected.some((s) => s.type === 'zone' || s.type === 'channel')
+    ? selected.some((s) => s.type === 'zone' || s.type === 'channel' || s.type === 'text')
     : tool !== 'smudge';
   const borderWidthRelevant =
     selected.some((s) => s.type === 'zone' || s.type === 'channel') ||
     (!hasSelection && (tool === 'zone' || tool === 'channel'));
-  // Smudge masks are plain fills; there is no line/brush width to adjust.
-  const smudgeOnly = hasSelection
-    ? selected.every((s) => s.type === 'smudge')
-    : tool === 'smudge';
+  // Smudge masks and text notes have no stroke width to adjust.
+  const widthRelevant = hasSelection
+    ? selected.some((s) => s.type !== 'smudge' && s.type !== 'text')
+    : tool !== 'smudge' && tool !== 'text';
   const dashRelevant = hasSelection
-    ? selected.some((s) => s.type !== 'smudge')
-    : tool !== 'smudge';
+    ? selected.some((s) => s.type !== 'smudge' && s.type !== 'text')
+    : tool !== 'smudge' && tool !== 'text';
   const radiusRelevant = hasSelection
     ? selected.some((s) => s.type === 'marker')
-    : tool !== 'smudge';
-  const arrowRelevant = hasSelection ? lines.length > 0 : tool !== 'smudge';
+    : tool !== 'smudge' && tool !== 'text';
+  const arrowRelevant = hasSelection ? lines.length > 0 : tool !== 'smudge' && tool !== 'text';
 
   useEffect(() => {
     if (!argbEditing) setArgbText(formatArgb(color, alpha));
@@ -196,7 +206,7 @@ export function Inspector() {
           </button>
         </div>
 
-        {single && (
+        {single && !textShape && (
           <label className="field">
             <span>标签</span>
             <input
@@ -204,6 +214,18 @@ export function Inspector() {
               value={single.label ?? ''}
               placeholder="可选文字"
               onChange={(e) => setLabel(e.target.value)}
+            />
+          </label>
+        )}
+        {textShape && (
+          <label className="field">
+            <span>文字</span>
+            <textarea
+              className="text-note-input"
+              rows={Math.min(8, Math.max(2, textShape.text.split(/\r?\n/).length))}
+              value={textShape.text}
+              placeholder="输入文字备注，可换行"
+              onChange={(e) => setText(e.target.value)}
             />
           </label>
         )}
@@ -317,7 +339,7 @@ export function Inspector() {
           />
         </label>
 
-        {!smudgeOnly && (
+        {widthRelevant && (
           <label className="field">
             <span>{borderWidthRelevant ? '边框宽' : '线宽'}</span>
             <div className="slider-row">
@@ -338,6 +360,23 @@ export function Inspector() {
           </label>
         )}
 
+        {textContext && (
+          <label className="field">
+            <span>字号</span>
+            <div className="slider-row">
+              <input
+                type="range"
+                min={8}
+                max={40}
+                step={1}
+                value={fontSize}
+                onChange={(e) => setStyle({ fontSize: Number(e.target.value) })}
+              />
+              <span className="value">{Math.round(fontSize)}</span>
+            </div>
+          </label>
+        )}
+
         {dashRelevant && (
           <label className="field">
             <span>线型</span>
@@ -351,17 +390,21 @@ export function Inspector() {
 
         {fillRelevant && (
           <label className="field">
-            <span>填充</span>
+            <span>{textContext ? '背景' : '填充'}</span>
             <div className="slider-row">
               <input
                 type="range"
                 min={0}
                 max={0.6}
                 step={0.02}
-                value={fillOpacity}
-                onChange={(e) => setStyle({ fillOpacity: Number(e.target.value) })}
+                value={fillValue}
+                onChange={(e) => {
+                  const next = Number(e.target.value);
+                  if (textBackgroundDefault) setTextBackground(next);
+                  else setStyle({ fillOpacity: next });
+                }}
               />
-              <span className="value">{Math.round(fillOpacity * 100)}%</span>
+              <span className="value">{Math.round(fillValue * 100)}%</span>
             </div>
           </label>
         )}
@@ -520,7 +563,7 @@ export function Inspector() {
         <div className="panel-title">操作提示</div>
         <p>{TOOL_HINTS[tool]}</p>
         <p className="muted">
-          滚轮缩放 · 空格拖拽平移 · 0 适配 · 1 实际大小 · Del 删除 · Ctrl+Z 撤销
+          画完保持当前工具，可连续绘制 · Esc / 右键回到选择工具 · 滚轮缩放 · 空格拖拽平移 · 0 适配 · 1 实际大小 · Del 删除 · Ctrl+Z 撤销
         </p>
       </div>
     </aside>

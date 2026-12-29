@@ -1,5 +1,6 @@
 import { useEditor } from '../editor/store';
 import type { ToolId } from '../core/types';
+import { platform } from '../platform';
 import { Icon, type IconName } from './Icon';
 
 const TOOLS: { id: ToolId; label: string; icon: IconName; shortcut: string }[] = [
@@ -9,6 +10,7 @@ const TOOLS: { id: ToolId; label: string; icon: IconName; shortcut: string }[] =
   { id: 'zone', label: '区间', icon: 'zone', shortcut: 'R' },
   { id: 'channel', label: '通道', icon: 'channel', shortcut: 'C' },
   { id: 'marker', label: '序号', icon: 'marker', shortcut: 'N' },
+  { id: 'text', label: '文字备注', icon: 'text', shortcut: 'T' },
   { id: 'fib', label: 'MM / Fib', icon: 'fib', shortcut: 'M' },
   { id: 'smudge', label: '涂抹', icon: 'smudge', shortcut: 'B' },
 ];
@@ -16,9 +18,11 @@ const TOOLS: { id: ToolId; label: string; icon: IconName; shortcut: string }[] =
 export function Toolbar({
   onOpen,
   onExport,
+  onOverwrite,
 }: {
   onOpen: () => void;
   onExport: () => void;
+  onOverwrite: () => void;
 }) {
   const tool = useEditor((s) => s.tool);
   const setTool = useEditor((s) => s.setTool);
@@ -34,6 +38,9 @@ export function Toolbar({
   const image = useEditor((s) => s.image);
   const exportScale = useEditor((s) => s.exportScale);
   const setExportScale = useEditor((s) => s.setExportScale);
+  const canOverwrite = useEditor(
+    (s) => s.image !== null && s.image.mime === 'image/png' && platform.canOverwrite(s.image),
+  );
 
   const center = { x: viewSize.w / 2, y: viewSize.h / 2 };
 
@@ -125,6 +132,20 @@ export function Toolbar({
         >
           <Icon name="export" size={16} />
           导出 PNG
+        </button>
+        <button
+          type="button"
+          className="text-btn"
+          onClick={onOverwrite}
+          disabled={!canOverwrite}
+          title={
+            canOverwrite
+              ? '覆盖原图 (Ctrl+S)：按原始 1x 尺寸写回源 PNG 文件，无法撤销'
+              : '覆盖原图需要打开本地 PNG 原文件（粘贴、拖入或非 PNG 图片不可用）'
+          }
+        >
+          <Icon name="save" size={16} />
+          覆盖原图
         </button>
       </div>
     </header>
